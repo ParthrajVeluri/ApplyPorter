@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyPorter (prototype)",
+  "version": "0.1.0",
+  "description": "Fills in job applications from your resume when you click. You review and submit.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
+  "host_permissions": ["http://localhost:8000/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open ApplyPorter" },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

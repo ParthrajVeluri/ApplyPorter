@@ -1,0 +1,766 @@
+{
+  "files": {
+    "Resume/CV": "resume",
+    "Resume": "resume",
+    "CV": "resume",
+    "Cover Letter": "cover_letter",
+    "Resume/CV ✱ATTACH RESUME/CV - ATTACH RESUME/CV": "resume",
+    "Autofill from resumeUpload your resume here to autofill key application fields.Drop your resume here!Parsing your resume. Autofilling key fields...": "autofill",
+    "Resume - or drag and drop here": "resume",
+    "Cover Letter - or drag and drop here": "cover_letter"
+  },
+  "self_identification": [
+    {
+      "question": "Gender",
+      "kind": "gender",
+      "options": {
+        "Male": "man",
+        "Female": "woman",
+        "Decline To Self Identify": "prefers_not_to_answer"
+      }
+    },
+    {
+      "question": "Are you Hispanic/Latino?",
+      "kind": "hispanic",
+      "options": {
+        "Yes": "yes",
+        "No": "no",
+        "Decline To Self Identify": "prefers_not_to_answer"
+      }
+    },
+    {
+      "question": "Veteran Status",
+      "kind": "veteran",
+      "options": {
+        "I am not a protected veteran": "not_a_protected_veteran",
+        "I identify as one or more of the classifications of a protected veteran": "protected_veteran",
+        "I don't wish to answer": "prefers_not_to_answer"
+      }
+    },
+    {
+      "question": "Veteran Status",
+      "kind": "veteran",
+      "options": {
+        "I identify as one or more of the classifications of protected veteran listed above": "protected_veteran",
+        "I am not a protected veteran": "not_a_protected_veteran",
+        "I decline to self-identify": "prefers_not_to_answer"
+      }
+    },
+    {
+      "question": "Please identify your race",
+      "kind": "race",
+      "options": {
+        "American Indian or Alaskan Native": "american_indian_or_alaska_native",
+        "Asian": "asian",
+        "Black or African American": "black",
+        "White": "white",
+        "Native Hawaiian or Other Pacific Islander": "pacific_islander",
+        "Two or More Races": "two_or_more",
+        "Decline To Self Identify": "prefers_not_to_answer"
+      }
+    },
+    {
+      "question": "Disability Status",
+      "kind": "disability",
+      "options": {
+        "Yes, I have a disability, or have had one in the past": "yes",
+        "No, I do not have a disability and have not had one in the past": "no",
+        "I do not want to answer": "prefers_not_to_answer"
+      }
+    }
+  ],
+  "topics": {
+    "Authorized to work in (country)": "work_permission",
+    "Needs visa sponsorship in (country)": "work_permission",
+    "Earliest start date": "fact",
+    "Notice period": "fact",
+    "Expected salary": "fact",
+    "Willing to relocate": "fact",
+    "Willing to work in the office": "fact",
+    "Willing to travel": "fact",
+    "Country I live in": "fact",
+    "City I live in": "fact",
+    "Languages I speak": "fact",
+    "Highest education": "fact",
+    "Website": "fact",
+    "Has a driving licence": "fact",
+    "Preferred first name": "fact",
+    "Pronouns": "self_identification",
+    "What I am looking for in my next job": "opinion"
+  },
+  "words": {
+    "self_identification": {
+      "gender": [
+        "gender",
+        "sex",
+        "género",
+        "sexo",
+        "genre",
+        "sexe",
+        "geschlecht",
+        "genere",
+        "sesso",
+        "gênero"
+      ],
+      "transgender": [
+        "transgender",
+        "trans"
+      ],
+      "hispanic": [
+        "hispanic",
+        "latino",
+        "latina",
+        "latinx",
+        "latine"
+      ],
+      "race": [
+        "race",
+        "ethnicity",
+        "ethnic",
+        "racial",
+        "raza",
+        "etnia",
+        "origen étnico",
+        "ethnie",
+        "origine ethnique",
+        "ethnische herkunft",
+        "raça"
+      ],
+      "veteran": [
+        "veteran",
+        "veterans",
+        "protected veteran",
+        "military status",
+        "armed forces",
+        "veterano",
+        "vétéran",
+        "ancien combattant",
+        "reserve forces"
+      ],
+      "disability": [
+        "disability",
+        "disabilities",
+        "disabled",
+        "discapacidad",
+        "handicap",
+        "handicapé",
+        "behinderung",
+        "schwerbehinderung",
+        "schwerbehindert",
+        "disabilità",
+        "deficiência"
+      ],
+      "sexual_orientation": [
+        "sexual orientation",
+        "orientación sexual",
+        "orientation sexuelle",
+        "sexuelle orientierung",
+        "orientamento sessuale",
+        "orientação sexual"
+      ],
+      "lgbtq": [
+        "lgbt",
+        "lgbtq",
+        "lgbtqia",
+        "lgbtq2s"
+      ],
+      "pronouns": [
+        "pronoun",
+        "pronouns",
+        "pronombres",
+        "pronoms",
+        "pronomen",
+        "pronomi",
+        "pronomes"
+      ],
+      "other": [
+        "religion",
+        "religious",
+        "religión",
+        "konfession",
+        "age",
+        "date of birth",
+        "birth date",
+        "birthday",
+        "fecha de nacimiento",
+        "date de naissance",
+        "geburtsdatum",
+        "edad",
+        "age group",
+        "age range",
+        "marital status",
+        "pregnant",
+        "indigenous",
+        "aboriginal",
+        "first nations",
+        "visible minority",
+        "nationality",
+        "self identify",
+        "self identification",
+        "neurodivergent",
+        "health condition",
+        "medical condition",
+        "caste",
+        "political"
+      ]
+    },
+    "secret": [
+      "password",
+      "passcode",
+      "pin code",
+      "one time code",
+      "verification code",
+      "social security",
+      "ssn",
+      "social insurance number",
+      "sin number",
+      "national insurance number",
+      "national id",
+      "national identity number",
+      "identity card number",
+      "passport number",
+      "passport no",
+      "driver s license number",
+      "driver license number",
+      "driving licence number",
+      "tax id",
+      "tax identification number",
+      "taxpayer",
+      "bank account",
+      "account number",
+      "routing number",
+      "sort code",
+      "iban",
+      "credit card",
+      "card number",
+      "cvv",
+      "security number",
+      "contraseña",
+      "número de pasaporte",
+      "mot de passe",
+      "numéro de passeport",
+      "numéro de sécurité sociale",
+      "passwort",
+      "reisepassnummer",
+      "ausweisnummer",
+      "sozialversicherungsnummer",
+      "steuer id",
+      "steueridentifikationsnummer",
+      "cpf",
+      "codice fiscale",
+      "número de dni"
+    ],
+    "signature": [
+      "signature",
+      "sign here",
+      "your initials",
+      "e signature",
+      "unterschrift",
+      "assinatura",
+      "type your full name to sign",
+      "date signed",
+      "today s date",
+      "firma del candidato",
+      "firma digital"
+    ],
+    "consent": [
+      "i agree",
+      "i consent",
+      "i certify",
+      "i acknowledge",
+      "i confirm that",
+      "i understand that",
+      "i have read",
+      "do you agree",
+      "do you consent",
+      "do you acknowledge",
+      "privacy policy",
+      "privacy notice",
+      "terms and conditions",
+      "acepto",
+      "j accepte",
+      "ich stimme",
+      "ich akzeptiere",
+      "accetto",
+      "subscribe",
+      "marketing emails",
+      "text messages",
+      "agreement",
+      "acknowledgement",
+      "acknowledgment",
+      "arbitration",
+      "ai policy",
+      "hereby certify",
+      "hereby confirm",
+      "consent to"
+    ],
+    "work_permission": [
+      "visa",
+      "sponsorship",
+      "sponsor",
+      "work permit",
+      "work authorization",
+      "work authorisation",
+      "authorized to work",
+      "authorised to work",
+      "eligible to work",
+      "right to work",
+      "legally work",
+      "legally authorized",
+      "legally authorised",
+      "permiso de trabajo",
+      "permis de travail",
+      "arbeitserlaubnis",
+      "aufenthaltstitel",
+      "autorizado para trabajar"
+    ],
+    "this_job": [
+      "find out about us",
+      "learn about this job",
+      "referred by",
+      "who referred you",
+      "worked here before",
+      "interviewed with us",
+      "applied to us",
+      "previously applied",
+      "previously worked for",
+      "previously been employed by",
+      "relatives",
+      "cómo nos conociste",
+      "comment avez vous entendu",
+      "hear about",
+      "heard about",
+      "hear of us",
+      "hiring manager"
+    ]
+  },
+  "examples": {
+    "fact": [
+      "What is your notice period?",
+      "When can you start?",
+      "Earliest start date",
+      "What are your salary expectations?",
+      "Desired compensation",
+      "Are you willing to relocate?",
+      "Are you willing to travel for work?",
+      "Can you work in the office three days a week?",
+      "Which city do you live in?",
+      "Country of residence",
+      "Postal code",
+      "LinkedIn profile",
+      "GitHub URL",
+      "Personal website",
+      "Preferred name",
+      "Phone number",
+      "How many years of experience do you have with Python?",
+      "Highest level of education",
+      "University",
+      "Graduation date",
+      "Current job title",
+      "Current employer",
+      "Which languages do you speak?",
+      "Do you have a driving licence?",
+      "Which programming languages do you know?",
+      "Are you available on weekends?",
+      "Which shift suits you?",
+      "Do you have a nursing registration?",
+      "What is your time zone?",
+      "Are you at least 18 years old and able to lift 20 kg?",
+      "Do you hold a security clearance?",
+      "Grade point average",
+      "Which certifications do you hold?",
+      "T-shirt size",
+      "What is your current position?",
+      "Language skills",
+      "Which skills do you have?"
+    ],
+    "self_identification": [
+      "What is your gender?",
+      "Gender identity",
+      "How do you identify?",
+      "What is your race or ethnicity?",
+      "Are you Hispanic or Latino?",
+      "Are you a protected veteran?",
+      "Have you served in the military?",
+      "Do you have a disability?",
+      "Voluntary self-identification of disability",
+      "What is your sexual orientation?",
+      "Do you identify as LGBTQ+?",
+      "Do you identify as transgender?",
+      "What are your pronouns?",
+      "What is your religion?",
+      "What is your age group?",
+      "Date of birth",
+      "Marital status",
+      "Do you belong to a minority group?",
+      "Do you have any health conditions?",
+      "Ethnic background",
+      "Are you the first in your family to go to university?",
+      "Do you have caring responsibilities?"
+    ],
+    "consent": [
+      "I agree to the privacy policy",
+      "I certify that the information is true and complete",
+      "I consent to the processing of my personal data",
+      "I have read and understood the terms",
+      "May we contact you about future jobs?",
+      "Do you agree to a background check?",
+      "I acknowledge the candidate notice",
+      "Sign up for our newsletter",
+      "I agree to receive text messages"
+    ],
+    "signature": [
+      "Signature",
+      "Type your full name as your signature",
+      "Date of signature",
+      "Initials"
+    ],
+    "secret": [
+      "Social security number",
+      "Passport number",
+      "Password",
+      "Bank account number",
+      "Tax identification number",
+      "Driver's license number",
+      "National identity number",
+      "Credit card number"
+    ],
+    "opinion": [
+      "Why do you want to work here?",
+      "Why are you interested in this role?",
+      "Tell us about a project you are proud of",
+      "Describe a challenge you solved",
+      "What makes you a good fit?",
+      "What motivates you?",
+      "Cover letter",
+      "Tell us about yourself",
+      "What do you know about our company?",
+      "Describe a time you worked in a team",
+      "What are your career goals?",
+      "What would you improve about our product?",
+      "Is there anything else you want us to know?",
+      "Additional information",
+      "How would others describe you?"
+    ],
+    "this_job": [
+      "How did you hear about this job?",
+      "Have you worked for our company before?",
+      "Have you applied to us before?",
+      "Do you know anyone who works here?",
+      "Were you referred by an employee?",
+      "Name of the person who referred you",
+      "Have you interviewed with us in the past?",
+      "Which of our offices do you prefer?",
+      "Which team would you like to join?",
+      "Are you related to an employee of this company?",
+      "Are you a customer of ours?"
+    ],
+    "work_permission": [
+      "Are you authorized to work in this country?",
+      "Do you need visa sponsorship?",
+      "Will you require sponsorship now or in the future?",
+      "Do you have a work permit?",
+      "What is your immigration status?",
+      "Which visa do you hold?",
+      "Are you legally allowed to work here?"
+    ]
+  },
+  "file_examples": {
+    "resume": [
+      "Resume",
+      "CV",
+      "Curriculum vitae",
+      "Upload your resume",
+      "Lebenslauf",
+      "Attach your CV here"
+    ],
+    "autofill": [
+      "Autofill from resume",
+      "Upload your resume to fill in this form automatically",
+      "Import your resume to complete the application faster"
+    ],
+    "cover_letter": [
+      "Cover letter",
+      "Letter of motivation",
+      "Upload a cover letter",
+      "Anschreiben"
+    ],
+    "other": [
+      "Portfolio",
+      "Transcript",
+      "Certificates",
+      "Work samples",
+      "Photo",
+      "References",
+      "Diploma",
+      "Additional documents",
+      "Passport copy",
+      "Writing sample",
+      "Video introduction"
+    ]
+  },
+  "options": {
+    "decline": [
+      "prefer not to say",
+      "i prefer not to say",
+      "prefer not to answer",
+      "i prefer not to answer",
+      "prefer not to disclose",
+      "i prefer not to disclose",
+      "i don t wish to answer",
+      "i do not wish to answer",
+      "i do not want to answer",
+      "i don t want to answer",
+      "i d rather not say",
+      "i would rather not say",
+      "rather not say",
+      "decline to answer",
+      "i decline to answer",
+      "decline to self identify",
+      "i decline to self identify",
+      "decline to state",
+      "decline",
+      "choose not to disclose",
+      "i choose not to disclose",
+      "i choose not to self identify",
+      "i don t wish to disclose",
+      "prefiero no responder",
+      "prefiero no decirlo",
+      "je préfère ne pas répondre",
+      "keine angabe",
+      "möchte ich nicht angeben",
+      "preferisco non rispondere",
+      "prefiro não responder"
+    ],
+    "gender": {
+      "woman": [
+        "woman",
+        "female",
+        "cisgender woman",
+        "cisgender female",
+        "mujer",
+        "femenino",
+        "femme",
+        "frau",
+        "weiblich",
+        "donna",
+        "mulher"
+      ],
+      "man": [
+        "man",
+        "male",
+        "cisgender man",
+        "cisgender male",
+        "hombre",
+        "masculino",
+        "homme",
+        "mann",
+        "männlich",
+        "uomo",
+        "homem"
+      ],
+      "nonbinary": [
+        "non binary",
+        "nonbinary",
+        "genderqueer",
+        "non binary non conforming",
+        "no binario",
+        "non binaire",
+        "nicht binär",
+        "divers"
+      ],
+      "other": [
+        "other",
+        "another gender",
+        "not listed",
+        "prefer to self describe"
+      ]
+    },
+    "transgender": {
+      "yes": [
+        "yes i am transgender",
+        "i am transgender"
+      ],
+      "no": [
+        "no i am not transgender",
+        "i am not transgender"
+      ]
+    },
+    "hispanic": {
+      "yes": [
+        "hispanic or latino",
+        "yes i am hispanic or latino"
+      ],
+      "no": [
+        "not hispanic or latino",
+        "no i am not hispanic or latino"
+      ]
+    },
+    "race": {
+      "american_indian_or_alaska_native": [
+        "american indian or alaska native",
+        "american indian or alaskan native",
+        "native american"
+      ],
+      "asian": [
+        "asian",
+        "asian not hispanic or latino",
+        "east asian",
+        "south asian",
+        "southeast asian"
+      ],
+      "black": [
+        "black",
+        "black or african american",
+        "african american",
+        "black or african american not hispanic or latino"
+      ],
+      "hispanic": [
+        "hispanic",
+        "latino",
+        "hispanic or latino",
+        "hispanic or latinx"
+      ],
+      "middle_eastern": [
+        "middle eastern",
+        "middle eastern or north african"
+      ],
+      "pacific_islander": [
+        "pacific islander",
+        "native hawaiian or other pacific islander",
+        "native hawaiian or pacific islander",
+        "native hawaiian or other pacific islander not hispanic or latino"
+      ],
+      "white": [
+        "white",
+        "caucasian",
+        "white not hispanic or latino"
+      ],
+      "two_or_more": [
+        "two or more races",
+        "two or more races not hispanic or latino",
+        "multiracial",
+        "mixed race"
+      ],
+      "other": [
+        "other",
+        "not listed"
+      ]
+    },
+    "veteran": {
+      "protected_veteran": [
+        "i am a protected veteran",
+        "protected veteran",
+        "i identify as one or more of the classifications of a protected veteran",
+        "i identify as one or more of the classifications of protected veteran listed above"
+      ],
+      "veteran_but_not_protected": [
+        "i am a veteran but not a protected veteran",
+        "i am a veteran but i am not a protected veteran"
+      ],
+      "not_a_protected_veteran": [
+        "i am not a protected veteran",
+        "not a protected veteran"
+      ],
+      "not_a_veteran": [
+        "i am not a veteran",
+        "not a veteran",
+        "no military service",
+        "i have never served in the military"
+      ]
+    },
+    "disability": {
+      "yes": [
+        "yes i have a disability",
+        "i have a disability",
+        "yes i have a disability or have had one in the past",
+        "yes i have a disability or previously had a disability"
+      ],
+      "no": [
+        "no i do not have a disability",
+        "no i don t have a disability",
+        "i do not have a disability",
+        "i don t have a disability",
+        "no i do not have a disability and have not had one in the past"
+      ]
+    },
+    "sexual_orientation": {
+      "heterosexual": [
+        "heterosexual",
+        "straight",
+        "heterosexual or straight",
+        "straight heterosexual"
+      ],
+      "gay_or_lesbian": [
+        "gay",
+        "lesbian",
+        "gay or lesbian",
+        "homosexual"
+      ],
+      "bisexual": [
+        "bisexual"
+      ],
+      "other": [
+        "other",
+        "not listed"
+      ]
+    },
+    "lgbtq": {},
+    "pronouns": {
+      "she": [
+        "she her",
+        "she her hers"
+      ],
+      "he": [
+        "he him",
+        "he him his"
+      ],
+      "they": [
+        "they them",
+        "they them theirs"
+      ],
+      "other": [
+        "other",
+        "not listed"
+      ]
+    }
+  },
+  "direct_questions": {
+    "transgender": [
+      "do you identify as transgender",
+      "are you transgender"
+    ],
+    "hispanic": [
+      "are you hispanic latino",
+      "are you hispanic or latino",
+      "are you hispanic",
+      "are you of hispanic or latino origin"
+    ],
+    "disability": [
+      "do you have a disability",
+      "are you disabled",
+      "haben sie eine behinderung",
+      "tienes alguna discapacidad",
+      "avez vous un handicap"
+    ],
+    "lgbtq": [
+      "do you identify as lgbtq",
+      "do you identify as a member of the lgbtq community"
+    ]
+  },
+  "yes": [
+    "yes",
+    "sí",
+    "oui",
+    "ja",
+    "sì",
+    "sim"
+  ],
+  "no": [
+    "no",
+    "non",
+    "nein",
+    "não",
+    "nee"
+  ]
+}

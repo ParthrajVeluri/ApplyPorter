@@ -1,0 +1,18 @@
+# App
+fastapi
+uvicorn
+pydantic
+nltk
+python-dateutil
+openai
+python-dotenv
+babel
+python-stdnum
+# Needs PyTorch. Install the small version for processors first, or pip fetches several GB:
+#   uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Without it the app still works, but asks you more often.
+sentence-transformers
+
+# Tests
+pytest
+playwright

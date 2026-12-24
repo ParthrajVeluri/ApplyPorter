@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Test application - Example Ltd</title>
+<style>body{font:15px sans-serif;max-width:640px;margin:20px auto}form>*{display:block;margin:14px 0}.menu{border:1px solid #999}.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;opacity:0}</style></head>
+<body>
+<h1>Data Analyst at Example Ltd</h1>
+<p>Example Ltd plans bus routes for small towns. You will clean data, write reports and explain results to planners.</p>
+<form id="form" action="/submitted" method="post">
+  <label>First name * <input id="first" name="first" required></label>
+  <label>Email <input id="email" type="email"></label>
+  <label>Phone <input id="phone" type="tel"></label>
+  <label>Website or online profile <input id="url" type="url"></label>
+  <label>Years of volunteering <input id="number" type="number"></label>
+  <label>Earliest start date <input id="date" type="date"></label>
+  <label>Preferred name <input id="kept" value="Typed by the user"></label>
+  <label>Shoe size <input id="unknown"></label>
+  <label>Work authorization in Testland
+    <select id="select"><option value="">Select…</option><option value="y">Yes</option><option value="n">No</option></select></label>
+  <label>Languages you work in <select id="multi" multiple><option>French</option><option>Testish</option><option>Mocklandic</option></select></label>
+  <fieldset id="radios"><legend>Willing to relocate?</legend>
+    <label><input type="radio" name="move" value="1"> Yes</label><label><input type="radio" name="move" value="2"> No</label></fieldset>
+  <fieldset id="checks"><label>Which days can you work?</label>
+    <div><input type="checkbox" id="c1" name="Monday"><label for="c1">Monday</label></div>
+    <div><input type="checkbox" id="c2" name="Tuesday"><label for="c2">Tuesday</label></div>
+    <div><input type="checkbox" id="c3" name="Sunday"><label for="c3">Sunday</label></div></fieldset>
+  <div><label>Can you work in the office?</label>
+    <div role="group" id="yesno"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button></div></div>
+  <div><label id="combo-label">Notice period</label><div class="x-control"><div class="shown"></div>
+    <input id="combo" role="combobox" aria-labelledby="combo-label" aria-expanded="false"></div></div>
+  <div><label id="shift-label">Preferred shift</label><div class="x-control"><div class="shown"></div>
+    <input id="shift" role="combobox" aria-labelledby="shift-label" aria-expanded="false"></div></div>
+  <div><label for="place">City you live in</label><div class="x-control"><div class="shown"></div>
+    <input id="place" role="combobox" aria-expanded="false"></div></div>
+  <div id="extra"></div>
+  <div role="group" aria-labelledby="up"><div id="up">Resume/CV *</div><button type="button">Attach</button>
+    <input id="resume" type="file" accept=".pdf,.docx" style="display:none"></div>
+  <iframe id="passing" src="empty.html" title="Goes away"></iframe>
+  <div role="group" aria-labelledby="up2"><div id="up2">Portfolio samples</div><input id="other" type="file" style="display:none"></div>
+  <label>Why do you want to work at Example Ltd? <textarea id="why" maxlength="1200"></textarea></label>
+  <label>Gender <select id="gender"><option value="">Select…</option><option>Female</option><option>Male</option><option>Other</option></select></label>
+  <label><input id="consent" type="checkbox"> I certify that everything here is true</label>
+  <div class="trap"><label>Leave this empty <input id="trap"></label></div>
+  <button id="submit">Submit application</button>
+</form>
+<script>
+window.submissions = 0; window.touched = 0;
+form.addEventListener("submit", (e) => { e.preventDefault(); submissions++; });
+for (const t of ["input", "change", "mousedown"]) document.addEventListener(t, () => touched++, true);
+resume.onchange = () => passing.remove();
+for (const b of yesno.children) b.onclick = () => { for (const o of yesno.children) o.setAttribute("aria-pressed", o === b); };
+// A question that appears only after another one is answered.
+select.onchange = () => { extra.innerHTML = '<label>Name of your permit <input id="late"></label>'; };
+// Scripted menus like those of React Select: options exist only while the menu is open.
+function menu(input, find, delay) {
+  const box = input.parentElement, shown = box.querySelector(".shown"), id = input.id + "-list";
+  const close = (event) => { const old = document.getElementById(id);
+    if (event && old) { old.id = ""; setTimeout(() => old.remove(), 250); } else old?.remove(); /* fades out slowly */ input.setAttribute("aria-expanded", false); input.removeAttribute("aria-controls"); };
+  const open = () => { close(); const names = find(input.value); if (!names.length) return;
+    const ul = document.createElement("ul"); ul.id = id; ul.className = "menu"; ul.setAttribute("role", "listbox");
+    for (const n of names) { const li = document.createElement("li"); li.textContent = n; li.setAttribute("role", "option");
+      li.onclick = () => { shown.innerHTML = '<div class="x-singleValue"></div>'; shown.firstChild.textContent = n; input.value = ""; close(); }; ul.append(li); }
+    box.after(ul); if (delay) input.setAttribute("aria-controls", id); input.setAttribute("aria-expanded", true); };
+  box.addEventListener("mousedown", () => { if (!delay) open(); });
+  input.addEventListener("input", () => setTimeout(open, delay));
+  input.addEventListener("focusout", close);
+}
+menu(combo, () => ["None", "Two weeks", "One month"], 0);
+menu(shift, () => ["Day", "Night"], 0);
+menu(place, (q) => q && "sampleville".startsWith(q.toLowerCase()) ? ["Sampleville, Testland", "Sampleville, Mockland"] : [], 200);
+</script>
+</body></html>

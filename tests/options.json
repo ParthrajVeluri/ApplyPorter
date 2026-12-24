@@ -1,0 +1,188 @@
+{
+ "tune": [
+  [
+   "Gender",
+   "gender",
+   {
+    "Woman": "woman",
+    "Man": "man",
+    "Non-binary": "nonbinary",
+    "I prefer not to say": "prefers_not_to_answer",
+    "Prefer to self-describe": "other"
+   }
+  ],
+  [
+   "Do you identify as transgender?",
+   "transgender",
+   {
+    "Yes": "yes",
+    "No": "no",
+    "Prefer not to say": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "What is your veteran status?",
+   "veteran",
+   {
+    "I am a protected veteran": "protected_veteran",
+    "I am a veteran, but not a protected veteran": "veteran_but_not_protected",
+    "I am not a veteran": "not_a_veteran",
+    "I choose not to disclose": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Do you have a disability?",
+   "disability",
+   {
+    "Yes, I have a disability": "yes",
+    "No, I don't have a disability": "no",
+    "I don't wish to answer": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Race",
+   "race",
+   {
+    "Asian (not Hispanic or Latino)": "asian",
+    "Black or African American": "black",
+    "White": "white",
+    "Two or more races": "two_or_more",
+    "Middle Eastern or North African": "middle_eastern",
+    "I'd rather not say": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "What is your sexual orientation?",
+   "sexual_orientation",
+   {
+    "Straight": "heterosexual",
+    "Gay or lesbian": "gay_or_lesbian",
+    "Bisexual": "bisexual",
+    "Not listed": "other",
+    "Decline to state": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "What are your pronouns?",
+   "pronouns",
+   {
+    "She/her": "she",
+    "He/him": "he",
+    "They/them": "they",
+    "Other": "other"
+   }
+  ]
+ ],
+ "test": [
+  [
+   "¿Cuál es tu género?",
+   "gender",
+   {
+    "Mujer": "woman",
+    "Hombre": "man",
+    "No binario": "nonbinary",
+    "Prefiero no responder": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Geschlecht",
+   "gender",
+   {
+    "weiblich": "woman",
+    "männlich": "man",
+    "divers": "nonbinary",
+    "keine Angabe": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Gender identity",
+   "gender",
+   {
+    "Cisgender female": "woman",
+    "Cisgender male": "man",
+    "Genderqueer": "nonbinary",
+    "I don't want to disclose this": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Are you a veteran?",
+   "veteran",
+   {
+    "No, I have never served in the military": "not_a_veteran",
+    "Yes, I belong to a protected category of veterans": "protected_veteran",
+    "I served, but none of the protected categories apply to me": "veteran_but_not_protected",
+    "I am not a veteran of any protected class": "not_a_protected_veteran",
+    "Rather not answer": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Disability status",
+   "disability",
+   {
+    "I do not have a disability": "no",
+    "I have a disability (or previously had one)": "yes",
+    "I'm not disabled": "no",
+    "No answer": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Haben Sie eine Behinderung?",
+   "disability",
+   {
+    "Ja": "yes",
+    "Nein": "no",
+    "Möchte ich nicht angeben": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Ethnicity",
+   "race",
+   {
+    "East Asian": "asian",
+    "South Asian": "asian",
+    "Native American": "american_indian_or_alaska_native",
+    "Caucasian": "white",
+    "African American": "black",
+    "Pacific Islander": "pacific_islander",
+    "Mixed": "two_or_more",
+    "Latino": "hispanic",
+    "Prefer not to disclose": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Do you consider yourself a member of the LGBTQ+ community?",
+   "lgbtq",
+   {
+    "Yes, I do": "yes",
+    "No, I don't": "no",
+    "I would rather not say": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Are you of Hispanic, Latino or Spanish origin?",
+   "hispanic",
+   {
+    "Not Hispanic or Latino": "no",
+    "Hispanic or Latino": "yes",
+    "Decline": "prefers_not_to_answer"
+   }
+  ],
+  [
+   "Is your gender different from the sex you were assigned at birth?",
+   "transgender",
+   {
+    "Yes": "yes",
+    "No": "no"
+   }
+  ],
+  [
+   "Is your gender the same as the sex you were assigned at birth?",
+   "transgender",
+   {
+    "Yes": "no",
+    "No": "yes",
+    "Prefer not to answer": "prefers_not_to_answer"
+   }
+  ]
+ ]
+}

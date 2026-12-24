@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --navy: #14213d; --amber: #fca311;
+  --text: light-dark(#14213d, #e9edf5); --muted: light-dark(#55607a, #a5afc4);
+  --back: light-dark(#fff, #12182a); --card: light-dark(#f3f5f9, #1d2540); --line: light-dark(#d3d9e5, #35405f);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px; font: 14px/1.45 system-ui, sans-serif; color: var(--text); background: var(--back); }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 14px; margin: 14px 0 4px; }
+p { margin: 4px 0; }
+.hint { color: var(--muted); font-size: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+#profile, section { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+#profile-state { font-weight: 400; color: var(--muted); }
+button, .button {
+  display: inline-block; font: inherit; font-size: 13px; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; margin: 3px 3px 3px 0; cursor: pointer;
+}
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, .button:focus-within, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.main { width: 100%; padding: 9px; font-weight: 700; color: #14213d; background: var(--amber); border-color: var(--amber); }
+.fact { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; margin-bottom: 4px; }
+.fact > input { min-width: 0; font: inherit; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); color: inherit; }
+.fact button { margin: 0; }
+.private { display: block; font-size: 12px; color: var(--muted); }
+.fact .private { grid-column: 1 / -1; margin-bottom: 4px; }
+.private input { margin: 0 3px 0 0; vertical-align: -2px; }
+#message { padding: 8px; border-radius: 8px; background: #b3261e; color: #fff; overflow-wrap: anywhere; }
+#notice { padding: 8px; border-radius: 8px; border: 1px solid var(--amber); overflow-wrap: anywhere; }
+ul { list-style: none; margin: 0; padding: 0; }
+#results li, #learned li, #tidy li { background: var(--card); border-left: 4px solid var(--line); border-radius: 6px; padding: 7px 9px; margin: 6px 0; overflow-wrap: anywhere; }
+#draft li { border-color: var(--amber); }
+#filled li { border-color: #2e8b57; }
+.question { font-weight: 600; }
+.answer { white-space: pre-wrap; }
+.private .why:not(:empty)::before { content: "· "; }
