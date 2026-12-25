@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""The server of the ApplyPorter browser extension. While developing:
+"""The server of the ApplyPorter browser extension: this file has only its web addresses.
 
     .venv/bin/python server.py
 
-It will run on a serverless host without a GPU, so nothing may rely on what an earlier request
-left in memory or on disk, and nothing may run on after a reply.
-
-It passes text between the extension and the model and keeps none of it: there is no
-database, and only request paths are logged. Never log request bodies or answers here.
+It passes text between the extension and the model and keeps none of it. It will run on a
+serverless host without a GPU, so nothing may rely on what an earlier request left in memory or on
+disk, and nothing may run on after a reply. Never log request bodies, answers or error messages,
+as these can hold what the user wrote. docs/api.md describes every address.
 """
 import base64
 import binascii
+import logging
 import tempfile
 import threading
+import traceback
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -22,36 +23,28 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-import similar
-import simple_fields as simple
-from facts import Fact, Observation, classify, learn, tidy
-from form_filler import QUESTIONS, Field, Profile, answer_fields, draft_answers, is_general
-from model import AppError, model_name, on_gpu, provider, settings, spending
-from resume_to_json import ask_model, check, read_text
+from backend.ai.costs import spending
+from backend.ai.model import on_gpu
+from backend.drafting.drafts import draft_answers, is_general
+from backend.filling.answers import QUESTIONS, answer_fields
+from backend.filling.form import Fact, Field, Profile
+from backend.filling.simple_fields import entries_of, section_kind
+from backend.language import similar
+from backend.profile.learning import Observation, classify, learn, tidy
+from backend.profile.resume_reader import ask_model, check, read_text
+from backend.settings import ROOT, UNAVAILABLE, AppError, in_dev_mode, model_name, provider, settings
 
 PORT = 8000
 
 app = FastAPI(title="ApplyPorter", docs_url=None, redoc_url=None, openapi_url=None)
+log = logging.getLogger("uvicorn.error")
 one_at_a_time = threading.Lock()  # a small graphics card cannot run two model calls at once
 
 
-@contextmanager
-def model_work(**page):
-    """Wait for the model if it is a local one, and add up what the calls cost."""
-    with spending(**page) as spent:
-        if provider() == "ollama":
-            with one_at_a_time:
-                yield spent
-        else:
-            yield spent
-
-
-def bill(spent):
-    """What the panel shows, and sends along with the next request for the same page."""
-    return {**asdict(spent), "limit": spent.limit}
-
+# ---------- What the extension sends ----------
 
 class ResumeFile(BaseModel):
+    """A resume to read."""
     name: str
     data: str  # base64
 
@@ -66,10 +59,12 @@ class Page(BaseModel):
 
 
 class Numbers(BaseModel):
-    numbers: dict[str, str] = {}  # of the facts, calculated by similar.py for an earlier request
+    """The numbers of the facts, which similar.py calculated for an earlier request."""
+    numbers: dict[str, str] = {}
 
 
 class AnswersRequest(Numbers):
+    """Fields of a form to answer, or to write drafts for."""
     profile: Profile
     fields: list[Field]
     posting: str = ""
@@ -84,11 +79,13 @@ class Section(BaseModel):
 
 
 class SectionsRequest(BaseModel):
+    """The sections of a page, and the resume whose entries may go into them."""
     resume: dict
     sections: list[Section]
 
 
 class KeepRequest(BaseModel):
+    """A reviewed draft that may be of use for other applications."""
     profile: Profile
     question: str
     text: str
@@ -96,47 +93,95 @@ class KeepRequest(BaseModel):
 
 
 class LearnRequest(Numbers):
+    """What the user filled in by hand, and the facts that are known already."""
     facts: list[Fact]
     observations: list[Observation]
 
 
 class TidyRequest(Numbers):
+    """The facts among which to look for doubles. Their values are not needed."""
     facts: list[Fact]
 
 
 class ClassifyRequest(BaseModel):
+    """Topics of facts, to find out which are private."""
     topics: dict[str, str]  # fact id -> topic, never the value
 
 
+# ---------- Who may use the server, and what goes wrong ----------
+
 @app.middleware("http")
 async def only_the_extension(request, call_next):
-    """Keep websites the user visits from using this server."""
+    """Keep websites the user visits from using this server. In dev mode, also show test pages."""
+    if in_dev_mode():
+        from dev import pages  # not needed on a real server
+        if found := pages.respond(request.method, request.headers.get("host", ""), str(request.url.path),
+                                  request.url.query):
+            return found
     host = request.headers.get("host", "").rsplit(":", 1)[0]
     scheme, _, extension = request.headers.get("origin", "").partition("://")
-    allowed = [x.strip() for x in settings()["server"]["extensions"].split(",") if x.strip()]
-    if host not in [h.strip() for h in settings()["server"]["hosts"].split(",")] or request.method != "GET" and (
-            scheme != "chrome-extension" or allowed and extension not in allowed):
+    allowed = settings()["server"]["extensions"]
+    from_extension = scheme == "chrome-extension" and (not allowed or extension in allowed)
+    if host not in settings()["server"]["hosts"] or (request.method != "GET" and not from_extension):
         return JSONResponse({"error": "only the ApplyPorter extension may use this"}, 403)
-    return await call_next(request)
+    try:
+        return await call_next(request)
+    except Exception as err:
+        note_problem(err)
+        return JSONResponse({"error": UNAVAILABLE}, 500)
+
+
+def note_problem(err):
+    """Log where in the code something went wrong, but not the message, which can hold what the
+    user wrote."""
+    places = [f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in traceback.extract_tb(err.__traceback__)
+              if f.filename.startswith(str(ROOT)) and "/.venv/" not in f.filename]
+    log.error("%s at %s", type(err).__name__, " > ".join(places[-4:]) or "an unknown place")
 
 
 @app.exception_handler(AppError)
 async def show_error(request, err):
-    return JSONResponse({"error": str(err)}, 422)
+    """Tell the user what is wrong. Only developers see the technical details."""
+    if in_dev_mode():
+        return JSONResponse({"error": str(err)}, 422)
+    note_problem(err)
+    return JSONResponse({"error": err.message}, 422)
 
+
+@contextmanager
+def model_work(**page):
+    """Wait for the model if it is a local one, and add up what the calls cost."""
+    with spending(**page) as spent:
+        if provider() == "ollama":
+            with one_at_a_time:
+                yield spent
+        else:
+            yield spent
+
+
+def used(spent):
+    """What this page has used so far, which the extension sends along with its next request.
+    In dev mode also the details, which the panel shows."""
+    count = {"page": {"before": spent.before + spent.dollars, "questions": spent.questions, "drafts": spent.drafts}}
+    return count | ({"spent": {**asdict(spent), "limit": spent.limit}} if in_dev_mode() else {})
+
+
+# ---------- The web addresses ----------
 
 @app.get("/health")
 def health():
+    """Whether the server runs, in which mode, and who gets the user's text."""
     local = provider() == "ollama"
-    return {"app": "ApplyPorter", "provider": provider(),
-            "models": [model_name()],
-            "cached": not local and settings()["openai"]["cache"] != "off", "on_gpu": on_gpu(),
+    details = {"models": [model_name()], "on_gpu": on_gpu()} if in_dev_mode() else {}
+    return {"app": "ApplyPorter", "mode": settings()["app"]["mode"], "provider": provider(),
+            "cached": not local and settings()["openai"]["cache"] != "off",
             # A small local model does better with a few questions at a time.
-            "questions": 6 if local else QUESTIONS, "drafts": 1 if local else 10}
+            "questions": 6 if local else QUESTIONS, "drafts": 1 if local else 10, **details}
 
 
 @app.post("/resume")
 def resume(file: ResumeFile):
+    """Turn a resume into JSON, and list what may be wrong or missing in it."""
     try:
         data = base64.b64decode(file.data, validate=True)
     except binascii.Error:
@@ -149,21 +194,23 @@ def resume(file: ResumeFile):
     with model_work() as spent:
         result = ask_model(text)
     invented, missing = check(result, text)
-    return {"resume": result, "invented": invented, "missing": missing, "spent": bill(spent)}
+    return {"resume": result, "invented": invented, "missing": missing, **used(spent)}
 
 
 @app.post("/answers")
 def answers(request: AnswersRequest):
+    """Answer the fields of a form, with drafts for the open questions if there is money left."""
     with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
         found = answer_fields(request.fields, request.profile, request.posting)
-    return {"answers": found, "spent": bill(spent), "numbers": new}
+    return {"answers": found, "numbers": new, **used(spent)}
 
 
 @app.post("/draft")
 def draft(request: AnswersRequest):
+    """Write the drafts that did not come with the answers."""
     with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
         found = draft_answers(request.fields, request.profile, request.posting)
-    return {"answers": found, "spent": bill(spent), "numbers": new}
+    return {"answers": found, "numbers": new, **used(spent)}
 
 
 # The others need neither OpenAI nor Ollama, so they cost nothing.
@@ -171,10 +218,10 @@ def draft(request: AnswersRequest):
 @app.post("/sections")
 def sections(request: SectionsRequest):
     """How many blocks to add to each section: one for each entry of the resume."""
-    kinds = [simple.section_kind(s.label) or simple.section_kind(s.button) for s in request.sections]
-    return {"sections": [{"id": s.id, "count": len(simple.entries_of(kind, request.resume)),
+    kinds = [section_kind(s.label) or section_kind(s.button) for s in request.sections]
+    return {"sections": [{"id": s.id, "count": len(entries_of(kind, request.resume)),
                           # The name that the fields of its blocks get.
-                          "label": s.label if simple.section_kind(s.label) else s.button}
+                          "label": s.label if section_kind(s.label) else s.button}
                          for s, kind in zip(request.sections, kinds) if kind and kinds.count(kind) == 1]}
 
 
@@ -193,6 +240,7 @@ def learn_answers(request: LearnRequest):
 
 @app.post("/classify")
 def classify_topics(request: ClassifyRequest):
+    """Say which topics are private, or about the user as a person."""
     return {"topics": classify(request.topics)}
 
 
@@ -204,9 +252,18 @@ def tidy_facts(request: TidyRequest):
         return {"similar": similar_ones, "unused": unused, "numbers": new}
 
 
-if __name__ == "__main__":
+def main():
+    """Check the settings and run the server on this computer."""
     try:
-        settings()
+        config = settings()
     except AppError as err:
         raise SystemExit(f"error: {err}")
+    if in_dev_mode():
+        print(f"Dev mode. Test pages: http://localhost:{PORT}/")
+    elif not config["server"]["extensions"]:
+        print("warning: 'extensions' in applyporter.config is empty, so any extension can use this server")
     uvicorn.run(app, host="127.0.0.1", port=PORT)
+
+
+if __name__ == "__main__":
+    main()
