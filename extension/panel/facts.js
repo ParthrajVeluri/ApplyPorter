@@ -9,6 +9,7 @@ const FACTS = "facts.json";
 const BACKUP = "facts.backup.json";
 const otherPanels = new BroadcastChannel("applyporter facts");
 
+// Checks for the parts of a fact.
 export const isText = (x) => typeof x === "string";
 const isTexts = (x) => Array.isArray(x) && x.every(isText);
 const OPTIONAL = {
@@ -48,6 +49,7 @@ async function readFacts(name = FACTS) {
   return name === FACTS && facts ? facts : null;
 }
 
+// Saves the text of facts.json or of its backup.
 async function writeFacts(text, name = FACTS) {
   if (disk.folder) await disk.write(name, text);
   else if (name === FACTS) await chrome.storage.session.set({ facts: text }); // as text, because Chrome changes the order inside objects
@@ -164,6 +166,7 @@ export async function loadFacts() {
 const NUMBERS = "facts.numbers.json";
 export let numbers = {}; // text -> its numbers
 
+// Reads the numbers that were saved for the facts of this folder.
 async function loadNumbers() {
   try { numbers = JSON.parse(await (await disk.read(NUMBERS)).text()) || {}; } catch { numbers = {}; } // they can be calculated again
 }

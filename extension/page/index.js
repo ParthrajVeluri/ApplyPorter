@@ -4,6 +4,7 @@
 // nothing, never click a button that submits or goes to the next page, and block submission while
 // they work. The only buttons they click are answers, "Add" for a new block, and "Save" inside one.
 
+// Which step of the application this page is, as { now, total }, or null if it does not say.
 function step() {
   const now = document.querySelector("[data-automation-id=progressBarActiveStep], [aria-current=step]");
   if (!now) return null;

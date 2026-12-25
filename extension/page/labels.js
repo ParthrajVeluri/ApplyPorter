@@ -6,6 +6,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const clean = (text) => (text || "").replace(/\s+/g, " ").trim();
 const label = (text) => clean(text).replace(/[\s*✱]+$/, "");
 
+// Calls check() until it returns something, for at most ms milliseconds. Returns its last result.
 async function until(check, ms) {
   for (const end = Date.now() + ms; Date.now() < end; await wait(50)) {
     const result = check();
@@ -14,6 +15,7 @@ async function until(check, ms) {
   return check();
 }
 
+// Whether the user can see an element.
 function visible(el) {
   if (!el || !el.getClientRects().length) return false;
   const box = el.getBoundingClientRect();
@@ -68,6 +70,7 @@ const BOX = "fieldset, [role=radiogroup], [role=group]";
 const legendOf = (box) => [...box.querySelectorAll("legend")].find((l) => l.closest(BOX) === box); // not of a box inside it
 const nameOfBox = (box) => clean(legendOf(box)?.textContent) ||
   byIds((box.getAttribute("aria-labelledby") || "").replace(/hiddenDateValueId\S*/g, "")) || clean(box.getAttribute("aria-label"));
+// The name of the box that holds all these controls, such as a fieldset, or "".
 function boxLabel(members) {
   const box = members[0].closest(BOX);
   return box && members.every((m) => box.contains(m)) ? nameOfBox(box) : "";

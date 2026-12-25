@@ -5,11 +5,13 @@ import { openPage, page, tabId } from "./page.js";
 
 const JOB = `job ${tabId}`;
 
+// The job description that the user saved for this tab.
 export async function savedJob() {
   const { [JOB]: job } = await chrome.storage.session.get(JOB);
   return job; // { title, text } or undefined
 }
 
+// Shows whether a description is saved.
 export async function showJob() {
   const job = await savedJob();
   $("job-box").querySelector("summary").textContent = job ? "Drafts will fit another page’s job" : "Job described on another page?";
@@ -29,6 +31,7 @@ export async function readJob() {
   await showJob();
 }
 
+// Removes the saved description.
 export async function forgetJob() {
   await chrome.storage.session.remove(JOB);
   await showJob();

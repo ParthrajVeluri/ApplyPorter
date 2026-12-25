@@ -53,58 +53,77 @@ def fits(value, field):
     return True
 
 
+def blank(field, reason):
+    """No answer, with the reason that the user reads."""
+    return Answer(id=field.id, status="blank", reason=reason)
+
+
 def check_answer(field, category, references, values, lines):
     """Turn the model's proposal for one field into an answer, or a blank with the reason. This is
-    what keeps made-up facts out of forms."""
-    def blank(reason):
-        return Answer(id=field.id, status="blank", reason=reason)
+    what keeps made-up facts out of forms.
 
+    category    what kind of question the model says it is
+    references  the profile lines that it gave for the answer
+    """
+    if answer := by_category(field, category):
+        return answer
+    keys = cited(lines, references)
+    if not keys or not values:
+        return blank(field, UNKNOWN)
+    texts = [lines[key][1] for key in keys]
+    named = " ".join(f"{lines[key][0]} {lines[key][1]}" for key in keys)
+    if not countries_in(field.label) <= countries_in(named):
+        return blank(field, OTHER_COUNTRY)  # being allowed to work in one country says nothing about another
+    check = check_choice if field.kind in CHOICES else check_typed
+    values, problem = check(field, values, texts, named)
+    return blank(field, problem) if problem else Answer(
+        id=field.id, status="fill", values=values, sources=describe(lines, keys))
+
+
+def by_category(field, category):
+    """The answer to questions that the model may not decide, or None."""
     if category == "consent":
-        return blank("Needs your own agreement")
+        return blank(field, "Needs your own agreement")
     if category == "demographic":  # answered by answer_self_id()
-        return blank(ASK_ONCE)
+        return blank(field, ASK_ONCE)
     if category == "extra" and field.kind in WRITTEN:
-        return blank("Open question; left for you")
+        return blank(field, "Open question; left for you")
     if category == "opinion" and field.kind in WRITTEN:
         return Answer(id=field.id, status="draft")
     if field.kind == "checkbox" or field.kind == "choice" and len(field.options) == 1:
         # Ticking it is nearly always an agreement, and the model does not always notice.
-        return blank("Yours to tick if you agree")
-    keys = cited(lines, references)
-    if not keys or not values:
-        return blank(UNKNOWN)
+        return blank(field, "Yours to tick if you agree")
+    return None
 
-    texts = [lines[key][1] for key in keys]
-    named = " ".join(f"{lines[key][0]} {lines[key][1]}" for key in keys)
-    if not countries_in(field.label) <= countries_in(named):
-        return blank(OTHER_COUNTRY)  # being allowed to work in one country says nothing about another
+
+def check_choice(field, values, texts, named):
+    """The options that the proposal means and the cited lines support, or what is wrong: (values, problem)."""
     known = {word for text in texts for word in words(text)}
-    if field.kind in CHOICES and any(w[0][0].isdigit() and not {x for x in w if x.isdigit()} <= known
-                                     for w in map(words, values) if w):
-        return blank("Your profile does not state this number")  # such as years of experience
-    if field.kind in CHOICES:
-        values = list(dict.fromkeys(match_option(value, field.options) for value in values))
-        if None in values:
-            return blank("No option clearly matches your profile")
-        if field.kind == "choices":  # such as languages or skills: only those that a line names
-            plainly = LABELS["yes"] + LABELS["no"]
-            values = [v for v in values if any(same_text(v, y) for y in plainly) or
-                      phrase(v) in phrase(named) or {w for w in words(v) if len(w) > 2} & set(words(named))]
-            if not values:
-                return blank("The proposed answer is not in your resume or extra facts")
-        if len(values) > 1 and field.kind != "choices":
-            return blank("More than one option seemed to fit")
+    if any(w[0][0].isdigit() and not {x for x in w if x.isdigit()} <= known for w in map(words, values) if w):
+        return [], "Your profile does not state this number"  # such as years of experience
+    values = list(dict.fromkeys(match_option(value, field.options) for value in values))
+    if None in values:
+        return [], "No option clearly matches your profile"
+    if field.kind == "choice":
+        return values, "More than one option seemed to fit" if len(values) > 1 else ""
+    # Such as languages or skills: only those that a line names.
+    plainly = LABELS["yes"] + LABELS["no"]
+    values = [v for v in values if any(same_text(v, y) for y in plainly) or
+              phrase(v) in phrase(named) or {w for w in words(v) if len(w) > 2} & set(words(named))]
+    return values, "" if values else "The proposed answer is not in your resume or extra facts"
+
+
+def check_typed(field, values, texts, named):
+    """The text to enter, if the cited lines say it, or what is wrong: (values, problem)."""
+    value = ", ".join(values)
+    if field.kind in ("date", "month", "year"):
+        supported = date_in(value, field.kind, texts)
     else:
-        if len(values) > 1:
-            values = [", ".join(values)]
-        if field.kind in ("date", "month", "year"):
-            supported = date_in(values[0], field.kind, texts)
-        else:
-            supported = written_in(values[0], texts)
-            if not supported and len(texts) == 1 and date_in(values[0], "date", texts):
-                values, supported = texts, True  # the same date, so keep the user's own wording
-        if not supported:
-            return blank("The proposed answer is not in your resume or extra facts")
-        if field.max_length and len(values[0]) > field.max_length:
-            return blank(f"The answer is longer than {field.max_length} characters")
-    return Answer(id=field.id, status="fill", values=values, sources=describe(lines, keys))
+        supported = written_in(value, texts)
+        if not supported and len(texts) == 1 and date_in(value, "date", texts):
+            value, supported = texts[0], True  # the same date, so keep the user's own wording
+    if not supported:
+        return [], "The proposed answer is not in your resume or extra facts"
+    if field.max_length and len(value) > field.max_length:
+        return [], f"The answer is longer than {field.max_length} characters"
+    return [value], ""

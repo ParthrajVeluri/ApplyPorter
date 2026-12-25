@@ -7,6 +7,7 @@ import { profile } from "./storage.js";
 const TIDY_FROM = 150; // facts, from which on tidying up is offered
 const unsaved = new Map(); // id -> { topic, value } of rows that are not complete yet
 
+// Shows the facts as they are now, except in the row where the user is typing.
 export function showFacts() {
   const count = profile.facts.length;
   $("profile-state").textContent = count === 1 ? "1 fact" : `${count || "No"} facts`;

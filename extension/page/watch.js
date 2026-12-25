@@ -7,6 +7,7 @@ const drafted = new Set(); // ids of fields that held a draft at any time
 const COLORS = { draft: "#2450F5", warned: "#D9480F" };
 const edits = new Set(); // elements whose edits are reported already
 
+// Takes the mark off a draft and tells the panel.
 function reviewed(id) {
   const { el } = fields.get(id);
   if (!drafts.has(id)) return;
@@ -47,6 +48,7 @@ const skipped = new WeakSet(); // controls that are not fields
 let watching = false;
 let lastCombo = null;
 
+// The answers in a field at this moment, as a list.
 function valuesOf({ el, members, combo, options, date }) {
   if (date) return [dates.read(date)].filter(Boolean);
   if (members) return [...options].filter(([, box]) => isOn(box)).map(([text]) => text);
@@ -58,6 +60,7 @@ function valuesOf({ el, members, combo, options, date }) {
   return text ? [text] : [];
 }
 
+// The id of the field that an element belongs to, or null.
 function fieldOf(target) {
   for (const [id, { el, members, date }] of fields) {
     if (date && target.closest("[data-automation-id=dateInputWrapper]")?.contains(el)) return id; // its text or calendar
@@ -68,6 +71,7 @@ function fieldOf(target) {
   return target.closest("[role=listbox], [role=option]") ? lastCombo : null;
 }
 
+// Notes that the user typed or clicked in a field, and what was in it before.
 function noteAction(event) {
   const target = event.composedPath()[0];
   if (!event.isTrusted || !(target instanceof Element)) return;
@@ -86,6 +90,7 @@ function noteAction(event) {
   touched.get(id).at = Date.now();
 }
 
+// Whether the user seems to be done with a field.
 function finished(id) {
   const { el, members, date } = fields.get(id);
   if (busy || Date.now() - touched.get(id).at < PAUSE) return false;
@@ -95,6 +100,7 @@ function finished(id) {
   return document.activeElement !== el || !document.hasFocus() || (fields.get(id).combo && !el.value);
 }
 
+// Tells the panel what the user filled in. all: also what is not finished, as the page is closing.
 function report(all) {
   const observed = [];
   const inBlock = (el) => blocks.some((b) => b.box.contains(el)) || [...sections.values()].some((s) => inSection(s, el));
@@ -121,6 +127,7 @@ const noteSelect = (event) => { if (event.target.tagName === "SELECT") noteActio
 const ACTIONS = ["keydown", "pointerdown", "paste", "drop"];
 let timer = null;
 
+// Starts or stops noticing what the user fills in.
 function watch(on) {
   if (on === watching) return;
   watching = on;

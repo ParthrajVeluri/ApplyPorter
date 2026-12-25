@@ -38,11 +38,14 @@ function database(mode, action) {
     };
   });
 }
-// Read and save a setting: "folder", or "resume name" for the file to attach.
+// A saved setting: "folder", or "resume name" for the file to attach.
 export const recall = (key) => database("readonly", (s) => s.get(key));
+// Saves a setting, see recall().
 export const remember = (key, value) => database("readwrite", (s) => s.put(value, key));
 
+// How values are written in files.
 export const toText = (value) => JSON.stringify(value, null, 2) + "\n";
+// The content of a file that was packed with pack().
 export const toBytes = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
 // Turns a file into { name, type, data }, which can be sent and kept.

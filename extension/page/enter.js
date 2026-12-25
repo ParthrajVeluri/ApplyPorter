@@ -18,6 +18,7 @@ function focus(el, on) {
   }
 }
 
+// Puts a value in a control and tells the page about it.
 function setValue(el, value) {
   // The browser's own setter, because React replaces the one on the element.
   const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement
@@ -27,6 +28,7 @@ function setValue(el, value) {
   fire(el, "change");
 }
 
+// A whole click with the mouse, because some pages react to its first part only.
 function press(el) {
   for (const [type, Kind] of [["pointerdown", PointerEvent], ["mousedown", MouseEvent],
     ["pointerup", PointerEvent], ["mouseup", MouseEvent]]) fire(el, type, Kind, { button: 0 });
@@ -39,6 +41,7 @@ const allLists = () => [...document.querySelectorAll("[role=listbox]")].filter(v
 const linkedLists = (el) => (el.getAttribute("aria-controls") || el.getAttribute("aria-owns") || "")
   .split(/\s+/).map((id) => id && document.getElementById(id)).filter(Boolean);
 
+// The options of an open dropdown.
 function menuOptions(el) {
   const linked = linkedLists(el);
   const lists = linked.length ? linked
@@ -47,6 +50,7 @@ function menuOptions(el) {
     .filter((o) => visible(o) && o.getAttribute("aria-disabled") !== "true" && clean(o.textContent));
 }
 
+// Opens a dropdown and returns its options.
 async function openMenu(el) {
   if (linkedLists(el).length && menuOptions(el).length) return menuOptions(el);
   strangers.set(el, new Set(allLists()));
@@ -56,6 +60,7 @@ async function openMenu(el) {
   return await until(() => menuOptions(el).length && menuOptions(el), el.matches(MENU_BUTTON) ? 3000 : 400) || [];
 }
 
+// Closes a dropdown without choosing anything.
 async function closeMenu(el) {
   if (el.getAttribute("aria-expanded") === "true") {
     for (const type of ["keydown", "keyup"]) {
@@ -89,14 +94,16 @@ async function search(id, text) {
   return await until(suggestions, 2500) || menuOptions(el).map((o) => clean(o.textContent));
 }
 
+// Empties a search field for which nothing suitable was suggested.
 async function clearSearch(id) {
   const { el } = fields.get(id);
   setValue(el, "");
   await closeMenu(el);
 }
 
+let busy = 0; // actions that are running
+
 // Runs an action while no form on the page can be submitted.
-let busy = 0;
 async function withoutSubmitting(action) {
   busy++;
   const block = (event) => { event.preventDefault(); event.stopImmediatePropagation(); };
@@ -108,6 +115,7 @@ async function withoutSubmitting(action) {
   }
 }
 
+// Enters the answer in a field. Returns what went wrong, or "".
 async function enter(id, values) {
   const field = fields.get(id);
   const { el, kind, options } = field;

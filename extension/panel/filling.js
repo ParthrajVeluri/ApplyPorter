@@ -19,6 +19,7 @@ const progress = (text) => { $("progress").textContent = text; };
 
 // ---------- The buttons ----------
 
+// Fills in the page. Runs only when the user clicks the button.
 export async function fill() {
   stopped = false;
   busy(true);
@@ -34,6 +35,7 @@ function busy(on) {
   $("working").hidden = $("stop").hidden = !on;
 }
 
+// Ends filling in after the answer that is being entered.
 export function stop() {
   stopped = true;
   progress("Stopping…");
@@ -47,6 +49,8 @@ export async function watchPage(on) {
 
 // ---------- One page, from start to end ----------
 
+// All steps for one page. work: { frames, most (questions and drafts at a time), done (ids of fields),
+// usedIds (of facts), drafts (fields that still need one) }
 async function fillForm() {
   clearResults();
   $("allow").hidden = true;
@@ -143,6 +147,7 @@ async function dropGoneFields({ frames, done }) {
   }
 }
 
+// Asks for the drafts that did not come with the answers.
 async function writeDrafts({ drafts, most }) {
   for (let i = 0; i < drafts.length; i += most.drafts) {
     const group = drafts.slice(i, i + most.drafts);
@@ -158,6 +163,7 @@ async function writeDrafts({ drafts, most }) {
 
 // ---------- Entering one answer ----------
 
+// Enters what the server decided for a field, and shows the result.
 async function useAnswer(field, answer) {
   if (answer.status === "draft") return enterDraft(field, answer);
   if (answer.status === "blank") return showBlank(field, answer);
@@ -170,11 +176,13 @@ async function useAnswer(field, answer) {
   if (answer.fact) usedFacts.set(field.id, answer.fact);
 }
 
+// Shows a field that is left for the user, with the reason.
 function showBlank(field, answer) {
   if (!answer.reason) return; // nothing for the user to do
   show("blank", field, "", [answer.reason], answer.may_draft ? { "Draft this": () => draftThis(field) } : {});
 }
 
+// Attaches the resume file to a field.
 async function attach(field) {
   if (!$("attach").checked) return show("blank", field, "", ["You chose not to attach your resume"]);
   if (!profile.file) return show("blank", field, "", ["Choose your resume file in the panel first"]);

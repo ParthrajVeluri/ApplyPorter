@@ -36,12 +36,14 @@ export function show(list, field, answer, notes = [], actions = {}) {
   return item;
 }
 
+// Takes a field off a list, for example because the user filled it in.
 export function dropItem(list, id) {
   document.querySelector(`#${list} li[data-field="${id}"]`)?.remove();
   $(list).hidden = !itemsOf(list).length;
   countResults();
 }
 
+// Empties all lists before a page is filled in.
 export function clearResults() {
   for (const list of LISTS) {
     $(list).hidden = true;

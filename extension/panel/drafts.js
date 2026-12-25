@@ -31,6 +31,7 @@ export async function loadDrafts() {
   if (savedDrafts.length > list.length) await writeDrafts();
 }
 
+// Saves the reviewed drafts.
 async function writeDrafts() {
   const text = toText(savedDrafts);
   if (disk.folder) await disk.write(DRAFTS, text);
@@ -104,6 +105,7 @@ function showDraft(draft) {
   showWarnings();
 }
 
+// Shows how many sentences still need a check.
 function showWarnings() {
   const count = [...shown.values()].reduce((sum, d) => sum + d.open.length, 0);
   $("warnings").hidden = !count;
@@ -111,6 +113,7 @@ function showWarnings() {
     : `${count} sentences in your drafts may be made up. Check them before you go on.`;
 }
 
+// Starts again with no drafts, for the next page.
 export function forgetDrafts() {
   shown.clear();
   showWarnings();

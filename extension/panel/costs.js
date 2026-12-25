@@ -43,6 +43,7 @@ export async function count({ page, spent }, separate) {
   showCosts(separate ? null : spent.limit);
 }
 
+// Shows what this page and the whole application have cost. limit: that of the page, in dollars.
 function showCosts(limit) {
   const all = Object.values(application.pages);
   const more = all.length > 1 || all[0] !== use.before;

@@ -194,45 +194,65 @@ def similar_fact(seen, facts):
     return texts[i][0] if score >= similar.SAME else None
 
 
+def skip(seen, why, may_keep=False):
+    """Do not learn this answer. may_keep: whether the panel offers to save it anyway."""
+    return Change(observation=seen.id, action="skip", reason=SKIPPED.get(why, why), may_keep=may_keep)
+
+
 def learn_one(seen, facts):
     """The change for one answer of the user. What is unclear is asked, never guessed."""
-    def skip(why, may_keep=False):
-        return Change(observation=seen.id, action="skip", reason=SKIPPED.get(why, why), may_keep=may_keep)
-
     if not any(v.strip() for v in seen.values):
-        return skip("Empty")
+        return skip(seen, "Empty")
     if seen.kind in ("file", "password") or looks_secret(seen.values):
-        return skip("secret")
+        return skip(seen, "secret")
     if seen.drafted and not seen.keep:
-        return skip("opinion", True)
+        return skip(seen, "opinion", True)
 
     old = same_question(seen, facts)
     if not old and seen.field in OWN_DETAILS:
         return merge(seen, facts, OWN_DETAILS[seen.field])
     group, kind, maybe = sort_question(seen.label, seen.options, seen.category, seen.kind == "textarea")
-    labels = [option_label(seen.label, kind, v) for v in seen.values] if kind else []
-    if known := kind and _labelled.get((seen.label, *seen.options)):
-        kind, labels = known[0], [known[1].get(v) for v in seen.values]
-    labels = [] if None in labels else labels
+    kind, labels = labels_of(seen, kind)
     private = group == "self_identification"
-    if old and group not in NEVER:
-        return merge(seen, facts, old.topic, private, kind, labels)
     if group in NEVER:
-        return skip(group)
+        return skip(seen, group)
+    if old:
+        return merge(seen, facts, old.topic, private, kind, labels)
     if private:
         return merge(seen, facts, short_topic(seen), True, kind, labels, maybe=maybe)
     if group == "work_permission":
-        named = names_a_country(seen.label) or bool(seen.country) and mentions(seen.label, [seen.country])
-        if not named and not seen.country:
-            return skip("country")
-        topic = short_topic(seen)
-        return merge(seen, facts, topic if named else f"{topic} ({seen.country})", reusable_wording=named)
+        return learn_work_permission(seen, facts)
     if not seen.keep and group in ("opinion", "extra", "this_job"):
-        return skip(group, True)
+        return skip(seen, group, True)
     if not seen.keep and sum(map(len, seen.values)) > MAX_VALUE:
-        return skip("long", True)
+        return skip(seen, "long", True)
+    return learn_new(seen, facts, clear=group == "fact")
 
-    clear = group == "fact"
+
+def labels_of(seen, kind):
+    """The kind of a self-identification question, and what the chosen options mean, such as "woman".
+    No labels if one of them is unclear."""
+    if not kind:
+        return kind, []
+    if known := _labelled.get((seen.label, *seen.options)):
+        kind, labels = known[0], [known[1].get(v) for v in seen.values]
+    else:
+        labels = [option_label(seen.label, kind, v) for v in seen.values]
+    return kind, [] if None in labels else labels
+
+
+def learn_work_permission(seen, facts):
+    """An answer about the right to work is only worth keeping together with its country."""
+    named = names_a_country(seen.label) or bool(seen.country) and mentions(seen.label, [seen.country])
+    if not named and not seen.country:
+        return skip(seen, "country")
+    topic = short_topic(seen)
+    return merge(seen, facts, topic if named else f"{topic} ({seen.country})", reusable_wording=named)
+
+
+def learn_new(seen, facts, clear):
+    """Add an ordinary answer, and ask first if it looks like a known fact or may be private.
+    clear: whether it is certain that this is a fact AI may use."""
     change = merge(seen, facts, short_topic(seen), private=not clear)
     if change.action != "add" or seen.keep:
         return change

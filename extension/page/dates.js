@@ -60,6 +60,7 @@ const dates = (() => {
     return b.length === 4 && +a <= 12 && +b > 1900 ? make(["month", "year"], [a, b]) : a.length === 4 && +b <= 12 && +a > 1900 ? make(["year", "month"], [a, b]) : null;
   }
 
+  // A date in the format that a box wants.
   function written({ order, tokens, separators }, iso) {
     const date = split(iso);
     return order.map((part, i) => {
@@ -89,6 +90,7 @@ const dates = (() => {
   const PICKER = /date-?_?picker|datepicker|flatpickr|date-?input|calendar/i;
   const CALENDAR_BUTTON = /calendar|kalender|calendrier|calendario|calendário|choose date|pick a date|select date|open date/i;
   const classOf = (el) => String(el?.getAttribute?.("class") || "");
+  // The button next to a box that opens a calendar, or null.
   function calendarButton(el) {
     for (let box = el.parentElement, i = 0; box && i < 4; box = box.parentElement, i++) {
       if (box.querySelectorAll("input:not([type=hidden]), select, textarea").length > 3) return null;
@@ -105,6 +107,7 @@ const dates = (() => {
     year: /^(yyyy|jjjj|aaaa|rrrr|year|jahr|año|année|anno|ano|jaar|rok)$/i };
   const PARTED = "input, select, [role=spinbutton]";
 
+  // Which part of a date a control is for: "year", "month", "day" or null.
   function partOf(el) {
     if (el.tagName === "INPUT" && !["text", "number", "tel"].includes(el.type)) return null;
     const own = el.dataset.automationId?.match(/^dateSection(Month|Day|Year)/)?.[1];
@@ -130,6 +133,7 @@ const dates = (() => {
   // The text with which a page announces the value, such as "current value is MM/YYYY".
   const ANNOUNCED = /(^|\s)((mm|dd|tt|jj|\d{1,2})[\s./-]*)*(yyyy|jjjj|aaaa|\d{4})$/i;
   const GROUPS = "fieldset, [role=group], [role=radiogroup]";
+  // The question that a date field asks.
   function nameOf(members, controls) {
     const everything = (box) => [...box.querySelectorAll(controls)].filter((c) => visible(c) && !members.includes(c) && !members.some((m) => m.contains(c)));
     for (let box = members[0].closest(GROUPS); box; box = box.parentElement?.closest(GROUPS)) {
@@ -147,8 +151,20 @@ const dates = (() => {
       (members.length === 1 ? ownLabel(members[0]) : "");
   }
 
-  const empty = new WeakMap(); // button -> what it says before a date is chosen
+  // Finds every date field on the page.
+  //   parts    { month, day, year } if there is a control for each, otherwise
+  //   el       the only control, with mask (its format) and picker (whether it opens a calendar)
+  //   members  all its controls
+  //   kind     "date", "month" or "year"
   function find(controls) {
+    const split = findSplit(controls);
+    const taken = new Set(split.flatMap((d) => d.members));
+    const boxes = findBoxes(controls, taken);
+    return [...split, ...boxes, ...findButtons(controls, taken, [...split, ...boxes])].filter((d) => d.label);
+  }
+
+  // Dates with a control for each part.
+  function findSplit(controls) {
     const all = [...document.querySelectorAll(PARTED)].filter((el) => !el.disabled && el.getAttribute("aria-disabled") !== "true" &&
       el.getAttribute("aria-hidden") !== "true" && !el.closest("[role=dialog] [class*=calendar i], [class*=flatpickr-calendar]") && shown(el));
     const parts = new Map(all.map((el) => [el, partOf(el)]));
@@ -164,12 +180,15 @@ const dates = (() => {
       if (alone) groups.set(el, { year: el });
       else groups.set(box, { ...groups.get(box), [part]: el });
     }
-    const dates = [...groups.values()].filter((g) => g.year).map((g) => {
+    return [...groups.values()].filter((g) => g.year).map((g) => {
       const members = Object.values(g);
       return { parts: g, members, kind: g.day ? "date" : g.month ? "month" : "year", label: nameOf(members, controls) };
     });
-    const taken = new Set(dates.flatMap((d) => d.members));
+  }
 
+  // Dates that are one box to type in.
+  function findBoxes(controls, taken) {
+    const dates = [];
     for (const el of document.querySelectorAll("input")) {
       if (taken.has(el) || !["text", "tel", "search"].includes(el.type) || el.disabled || !visible(el) || el.closest("[role=combobox]:not(input)")) continue;
       const described = (el.getAttribute("aria-describedby") || "").split(/\s+/).map((id) => id && document.getElementById(id)?.textContent);
@@ -183,14 +202,22 @@ const dates = (() => {
       dates.push({ el, members: [el], mask, picker, kind: size === 3 ? "date" : "month",
         label: clean(name.replace(/\(?\s*(mm|dd|yyyy|tt|jj|aaaa)([\s./-]+(mm|dd|yyyy|tt|jj|jjjj|aaaa)){1,2}\s*\)?/i, " ")) });
     }
+    return dates;
+  }
+
+  const empty = new WeakMap(); // button -> what it says before a date is chosen
+
+  // Dates that are a button which opens a calendar. others: the fields found before
+  function findButtons(controls, taken, others) {
+    const dates = [];
     for (const el of document.querySelectorAll("button[aria-haspopup=dialog], button[aria-haspopup=grid]")) {
-      if (taken.has(el) || !visible(el) || dates.some((d) => calendarButton(d.members[0]) === el)) continue;
+      if (taken.has(el) || !visible(el) || others.some((d) => calendarButton(d.members[0]) === el)) continue;
       const text = clean(el.textContent);
       if (el.dataset.date === undefined && !/\b(pick|choose|select)\b.*\bdate\b/i.test(text) && !maskIn(text)) continue;
       if (!empty.has(el)) empty.set(el, text);
       dates.push({ el, members: [el], picker: true, kind: "date", label: clean([...el.labels].map(textOnly).join(" ")) || nameOf([el], controls) });
     }
-    return dates.filter((d) => d.label);
+    return dates;
   }
 
   // ---------- Reading ----------
@@ -199,6 +226,7 @@ const dates = (() => {
   // can ignore what was written into the box.
   const display = (el) => el.dataset.automationId?.startsWith("dateSection") &&
     el.closest("[data-automation-id=dateInputWrapper]")?.querySelector(`[data-automation-id=${el.dataset.automationId.replace("-input", "")}-display]`);
+  // The number in one part of a date, or null if it is empty.
   function number(el) {
     if (el.tagName === "SELECT") {
       const text = clean(el.selectedOptions[0]?.textContent);
@@ -209,6 +237,8 @@ const dates = (() => {
     if ("value" in el && el.tagName === "INPUT") return digits(el.value);
     return digits(el.getAttribute("aria-valuenow")) ?? digits(el.textContent) ?? MONTHS.get(plain(el.textContent)) ?? null;
   }
+
+  // The date in a field as 2027-02-01, 2027-02 or 2027, or "" if it is empty.
   function read({ parts, el, mask }) {
     if (parts) {
       const found = PARTS.filter((p) => parts[p]).map((p) => number(parts[p]));
@@ -222,6 +252,8 @@ const dates = (() => {
   // ---------- Writing ----------
 
   const key = (el, type, k, code, keyCode) => fire(el, type, KeyboardEvent, { key: k, code, keyCode, which: keyCode });
+
+  // Presses a key that has a name, such as Backspace.
   function named(el, name, code) {
     key(el, "keydown", name, name, code);
     key(el, "keyup", name, name, code);
@@ -242,6 +274,7 @@ const dates = (() => {
     key(el, "keyup", ch, code, number);
   }
 
+  // Empties a part of a date and types a number in it.
   async function typeNumber(el, value) {
     for (let i = 0; i < 4 && number(el) !== null; i++) {
       named(el, "Backspace", 8);
@@ -252,6 +285,7 @@ const dates = (() => {
     if (el.tagName === "INPUT") fire(el, "change");
   }
 
+  // Presses the up or down key until a part of a date shows this number.
   async function pressArrows(el, wanted) {
     for (let i = 0; i < 150 && number(el) !== wanted; i++) {
       const before = number(el);
@@ -262,6 +296,7 @@ const dates = (() => {
     }
   }
 
+  // Enters one part of a date, trying each way that a page may expect. Returns whether it stayed.
   async function writePart(el, part, wanted) {
     if (el.tagName === "SELECT") {
       const option = [...el.options].find((o) => o.value && !o.disabled && (digits(clean(o.textContent)) ?? MONTHS.get(plain(o.textContent))) === wanted);
@@ -302,6 +337,7 @@ const dates = (() => {
     await wait(100);
   }
 
+  // Enters a date in one box, in its format. Returns whether it stayed.
   async function writeText({ el, mask }, iso) {
     const text = written(mask, iso);
     const right = () => readText(el.value, mask) === iso;
@@ -367,13 +403,16 @@ const dates = (() => {
     return year && (month || months) ? { year, month: month || 1, monthBox, yearBox } : null;
   }
 
-  function arrow(root, forward, year, el) { // it can be next to the calendar instead of in it
+  // The button that turns the calendar one month or year on or back. It can be next to the calendar.
+  function arrow(root, forward, year, el) {
     for (let box = root, i = 0; box && i < 4 && box !== document.body && !box.contains(el); box = box.parentElement, i++) {
       const found = arrowIn(box, forward, year);
       if (found) return found;
     }
     return null;
   }
+
+  // The same, for a button inside this box.
   function arrowIn(root, forward, year) {
     const word = forward ? /next|forward|right|nächst|suivant|siguiente|successiv|prossim|próxim|volgend|następn|[›»→]|^>+$/i : /prev|back|left|vorher|zurück|précéd|anterior|precedent|vorig|poprzed|[‹«←]|^<+$/i;
     const found = [...root.querySelectorAll("button, a, [role=button], th, span, div, i, svg")].filter((b) => visible(b) && !isDay(b) && clean(b.textContent).length < 25 &&
@@ -383,6 +422,7 @@ const dates = (() => {
     return right.find((b) => b.matches("button, a, th, [role=button]")) || right[0] || null;
   }
 
+  // Chooses a date by clicking in the calendar. opener: the button that opens it.
   async function pickInCalendar({ el, members }, iso, opener) {
     const target = split(iso);
     const start = el || members[0];
@@ -443,6 +483,7 @@ const dates = (() => {
 
   // ---------- The way in ----------
 
+  // Enters a date in a field that find() found. Returns what went wrong, or "".
   async function enter(date, iso) {
     const wanted = split(iso);
     const size = date.kind === "date" ? 3 : date.kind === "month" ? 2 : 1;

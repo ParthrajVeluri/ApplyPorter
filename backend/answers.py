@@ -32,63 +32,21 @@ def drafts_at_once():
     return provider() == "openai"
 
 
-def ask_fields(fields, profile, lines, posting, drafting=True):
-    """Ask the model about these fields in one call, and check every answer."""
-    drafting = drafting and drafts_at_once()
-    open_fields = [f for f in fields if drafting and is_open(f)]
-    # Short numbers are easier for a small model to repeat than the page's own ids.
-    form = []
-    for i, field in enumerate(fields, 1):
-        item = {"id": str(i), "question": field.label[:1000 if field in open_fields else 400]}
-        if field.kind != "text":
-            item["kind"] = field.kind
-        if 0 < len(field.options) <= LONG_LIST:
-            item["options"] = field.options
-        if field in open_fields:
-            item["length"] = wanted_length(field)
-        form.append(json.dumps(item, ensure_ascii=False))
-    size = 80 + 15 * len(fields) + sum(map(draft_size, open_fields))
-    page = job_text(posting, MAX_POSTING if open_fields else MAX_PAGE_TOP)
-    text = f"JOB PAGE\n{page}\n\nFIELDS\n" + "\n".join(form)
-    with asking(len(fields) - len(open_fields), len(open_fields)):
-        reply = model.chat(ANSWER_AND_DRAFT if open_fields else ANSWER_ONLY, text,
-                     AnswersAndDrafts if open_fields else ModelAnswers, size, shared=shared(lines))
-    kinds = {field.id: reply.category(str(i)) for i, field in enumerate(fields, 1)}
-    answers = {field.id: check_answer(field, kinds[field.id], *reply.proposal(str(i)), lines)
-               for i, field in enumerate(fields, 1)}
-
-    for i, field in enumerate(fields, 1):
-        if answers[field.id].status == "fill" and reply.wrong_country(str(i)):
-            answers[field.id] = Answer(id=field.id, status="blank", reason=OTHER_COUNTRY)
-    if personal := [f for f in fields if kinds[f.id] == "demographic"]:
-        try:
-            answers.update(answer_self_id(personal, profile))
-        except LimitReached:
-            pass  # they stay blank
-        answers.update(decline_self_id([f for f in personal if answers[f.id].status == "blank"], profile))
-    if open_fields:
-        for i, field in enumerate(fields, 1):
-            if answers[field.id].status == "draft" and reply.draft(str(i)) is None:
-                answers[field.id] = Answer(id=field.id, status="blank", reason="No draft was written yet", may_draft=True)
-            elif answers[field.id].status == "draft":
-                answers[field.id] = check_draft(field, reply.draft(str(i)), reply.names, lines, posting)
-    for answer in answers.values():  # note which fact was used as a whole, to learn from corrections
-        if answer.fact is None:
-            used = [f for f in usable(profile.facts) if f"Extra fact: {f.topic}: {f.value}" in answer.sources]
-            answer.used = [f.id for f in used if f.id]
-            if answer.status == "fill" and len(answer.sources) == len(used) == 1 and (
-                    phrase(", ".join(answer.values)) == phrase(used[0].value)):
-                answer.fact = used[0].id
-    if not reply.cut_off:
-        for i, field in enumerate(fields, 1):
-            country = reply.country(str(i))
-            answers[field.id].category = kinds[field.id] if country is None else "work_permission"
-            answers[field.id].country = country or None
-    return answers
-
-
 def answer_fields(fields, profile, posting=""):
     """Return one checked Answer per field."""
+    answers = without_model(fields, profile, posting)
+    if files := [f for f in fields if f.kind == "file"]:
+        answers.update({a.id: a for a in answer_files(files)})
+    answers.update(answer_personal([f for f in fields if f.id not in answers], profile))
+    answers.update(answer_with_model([f for f in fields if f.id not in answers], profile, posting))
+    return [answers[f.id] for f in fields]
+
+
+# ---------- Without a model ----------
+
+def without_model(fields, profile, posting):
+    """The answers that are certain already: a draft from before, the resume, a fact, or a blank for
+    what only the user can do. {field id: Answer}"""
     keys = [key_of(f) for f in fields if not f.section]
     signing = any(plain(f.label) in map(phrase, WORDS["signing_date"]) or
                   mentions(f.label, WORDS["signature"]) for f in fields)
@@ -99,27 +57,44 @@ def answer_fields(fields, profile, posting=""):
             answers[field.id] = Answer(id=field.id, status="blank", reason=ONLY_YOU["signature"], category="signature")
         elif answer := reused_draft(field, profile, posting) or known_answer(field, profile, keys):
             answers[field.id] = answer
-    files = [f for f in fields if f.kind == "file"]
-    if files:
-        answers.update({a.id: a for a in answer_files(files)})
-    known = [f for f in fields if f.id not in answers and (
-        is_labelled(f) or f.kind in CHOICES and self_id_kind(f.label))]
-    answers.update({f.id: Answer(id=f.id, status="blank", reason=ASK_ONCE) for f in known})
+    return answers
+
+
+def answer_personal(fields, profile):
+    """Answers to questions about the user as a person, such as gender. {field id: Answer}"""
+    fields = [f for f in fields if is_labelled(f) or f.kind in CHOICES and self_id_kind(f.label)]
+    answers = {f.id: Answer(id=f.id, status="blank", reason=ASK_ONCE) for f in fields}
+    saved_or_declined(fields, answers, profile)
+    for answer in answers.values():
+        answer.category = "demographic"
+    return answers
+
+
+def saved_or_declined(fields, answers, profile):
+    """Put in the user's saved answers, and "I don't want to answer" where there is none."""
     try:
-        answers.update(answer_self_id(known, profile))
+        answers.update(answer_self_id(fields, profile))
     except LimitReached:
         pass  # they stay blank
-    answers.update(decline_self_id([f for f in known if answers[f.id].status == "blank"], profile))
-    for field in known:
-        answers[field.id].category = "demographic"
-    rest = [f for f in fields if f.id not in answers]
-    rest.sort(key=lambda f: not f.required)  # if the cost limit leaves some out, then these last
-    lines = profile_lines(profile, [f.label for f in rest]) if rest else {}
+    answers.update(decline_self_id([f for f in fields if answers[f.id].status == "blank"], profile))
+
+
+# ---------- With the model ----------
+
+def answer_with_model(rest, profile, posting):
+    """Ask the model, and ask for less when the limit of the page does not allow everything.
+    {field id: Answer}"""
+    if not rest:
+        return {}
+    answers = {}
+    rest = sorted(rest, key=lambda f: not f.required)  # if the limit leaves some out, then these last
+    lines = profile_lines(profile, [f.label for f in rest])
     size = QUESTIONS
     while rest:
         batch = rest[:size]
         try:
             answers.update(ask_fields(batch, profile, lines, posting))
+            rest = rest[size:]
         except LimitReached:
             drafts = [f for f in batch if drafts_at_once() and is_open(f)]
             if drafts:  # facts matter more than drafts; the user can ask for this one later
@@ -130,6 +105,78 @@ def answer_fields(fields, profile, posting=""):
             else:
                 answers.update({f.id: Answer(id=f.id, status="blank", reason=left_out()) for f in rest})
                 break
+    return answers
+
+
+def ask_fields(fields, profile, lines, posting):
+    """Ask the model about these fields in one call, and check every answer. {field id: Answer}"""
+    open_fields = [f for f in fields if drafts_at_once() and is_open(f)]
+    # Short numbers are easier for a small model to repeat than the page's own ids.
+    numbered = {str(i): field for i, field in enumerate(fields, 1)}
+    form = [describe_field(number, field, field in open_fields) for number, field in numbered.items()]
+    page = job_text(posting, MAX_POSTING if open_fields else MAX_PAGE_TOP)
+    text = f"JOB PAGE\n{page}\n\nFIELDS\n" + "\n".join(form)
+    size = 80 + 15 * len(fields) + sum(map(draft_size, open_fields))
+    with asking(len(fields) - len(open_fields), len(open_fields)):
+        reply = model.chat(ANSWER_AND_DRAFT if open_fields else ANSWER_ONLY, text,
+                           AnswersAndDrafts if open_fields else ModelAnswers, size, shared=shared(lines))
+
+    answers = {}
+    for number, field in numbered.items():
+        answer = check_answer(field, reply.category(number), *reply.proposal(number), lines)
+        if answer.status == "fill" and reply.wrong_country(number):
+            answer = Answer(id=field.id, status="blank", reason=OTHER_COUNTRY)
+        answers[field.id] = answer
+    personal = [field for number, field in numbered.items() if reply.category(number) == "demographic"]
+    if personal:
+        saved_or_declined(personal, answers, profile)
+    if open_fields:
+        put_in_drafts(numbered, answers, reply, lines, posting)
+    note_facts(answers.values(), profile)
+    if not reply.cut_off:
+        note_kinds(numbered, answers, reply)
+    return answers
+
+
+def describe_field(number, field, is_draft):
+    """One line about a field for the model."""
+    item = {"id": number, "question": field.label[:1000 if is_draft else 400]}
+    if field.kind != "text":
+        item["kind"] = field.kind
+    if 0 < len(field.options) <= LONG_LIST:
+        item["options"] = field.options
+    if is_draft:
+        item["length"] = wanted_length(field)
+    return json.dumps(item, ensure_ascii=False)
+
+
+def put_in_drafts(numbered, answers, reply, lines, posting):
+    """Add the drafts that came with the answers, with warnings about doubtful sentences."""
+    for number, field in numbered.items():
+        if answers[field.id].status != "draft":
             continue
-        rest = rest[size:]
-    return [answers[f.id] for f in fields]
+        if reply.draft(number) is None:
+            answers[field.id] = Answer(id=field.id, status="blank", reason="No draft was written yet", may_draft=True)
+        else:
+            answers[field.id] = check_draft(field, reply.draft(number), reply.names, lines, posting)
+
+
+def note_facts(answers, profile):
+    """Note which facts the answers used, and which one was used as a whole. The panel needs it to
+    learn from corrections."""
+    for answer in answers:
+        if answer.fact is not None:
+            continue
+        used = [f for f in usable(profile.facts) if f"Extra fact: {f.topic}: {f.value}" in answer.sources]
+        answer.used = [f.id for f in used if f.id]
+        if answer.status == "fill" and len(answer.sources) == len(used) == 1 and (
+                phrase(", ".join(answer.values)) == phrase(used[0].value)):
+            answer.fact = used[0].id
+
+
+def note_kinds(numbered, answers, reply):
+    """Note what kind of question each field is, which decides later what may be learned from it."""
+    for number, field in numbered.items():
+        country = reply.country(number)
+        answers[field.id].category = reply.category(number) if country is None else "work_permission"
+        answers[field.id].country = country or None

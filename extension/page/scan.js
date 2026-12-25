@@ -4,6 +4,7 @@ const fields = new Map(); // id -> { kind, el, options: Map(text -> element) }
 const ids = new WeakMap(); // element -> id, so an element keeps its id between scans
 let nextId = 1;
 
+// Gives an element an id that stays the same, and keeps what is known about its field.
 function remember(el, field) {
   if (!ids.has(el)) ids.set(el, String(nextId++));
   const id = ids.get(el);
@@ -56,6 +57,7 @@ const comboBox = (el) => el.closest("[data-automation-id=multiSelectContainer]")
 const chipsOf = (el) => [...comboBox(el).querySelectorAll(CHIPS)].map((c) => clean(c.textContent)).filter(Boolean);
 // What a dropdown shows before anything is chosen, such as "Select One".
 const PLACEHOLDER = /^[\W_]*$|^(please |bitte )?(select|choose|pick|auswählen|wählen|seleccion|selecion|elegir|elija|sélectionne|choisi|selezion|scegli|kies)/i;
+// What a dropdown or search field shows as chosen, or "".
 function comboValue(el) {
   if (el.matches(MENU_BUTTON)) {
     const text = clean(el.textContent);
@@ -81,6 +83,43 @@ function surroundings(el, text) {
   return { group: group.slice(0, 200), section: section?.label || "", row: block ? block.row : -1 };
 }
 
+// Lists the radios, checkboxes and Yes/No buttons, one field for each question.
+function scanToggles(add) {
+  for (const members of toggleGroups()) {
+    const options = new Map();
+    for (const el of members) {
+      const text = label(ownLabel(el) || el.textContent || nearbyText([el], []) || el.value);
+      if (text && !options.has(text)) options.set(text, el);
+    }
+    const type = toggleType(members[0]);
+    const single = members.length === 1;
+    if (single && type !== "checkbox") continue;
+    const question = groupLabel(members, [...options.keys()]);
+    add(members[0], {
+      kind: single ? "checkbox" : type === "checkbox" ? "choices" : "choice",
+      label: question || [...options.keys()].join(" / "), options, members,
+    }, clean([...options].filter(([, el]) => isOn(el)).map(([text]) => text).join(", ")));
+  }
+}
+
+// The options of a plain dropdown, and what is chosen.
+function selectOptions(el) {
+  const options = new Map();
+  for (const o of el.options) {
+    const name = clean(o.textContent);
+    if (name && o.value && !o.disabled && !options.has(name)) options.set(name, o);
+  }
+  const chosen = [...el.selectedOptions].filter((o) => o.value && !o.disabled);
+  // A dropdown without an empty choice always has a value; it counts as not yet answered.
+  const touched = el.multiple || [...el.options].some((o) => !o.value || o.disabled);
+  return [options, touched ? clean(chosen.map((o) => o.textContent).join(", ")) : ""];
+}
+
+// Whether a control is not a question: a button, a trap, or a part of something else.
+const NO_FIELD = ["hidden", "submit", "button", "reset", "image", "password", "radio", "checkbox", "range", "color"];
+const isNoField = (el) => (el.tagName === "INPUT" && NO_FIELD.includes(el.type)) || el.disabled || el.getAttribute("aria-hidden") === "true" ||
+  !!el.closest(".iti__country-container, .iti__dropdown-content, [role=listbox], [role=search]"); // phone country picker
+
 // Lists every fillable field. Dropdown menus are opened briefly, because many sites create
 // the options only then. Without opening them, this finishes before it returns.
 // open: true, false, or "block" to open only those in the block that was added last.
@@ -99,22 +138,7 @@ async function scan(open = true, done = []) {
     });
   };
 
-  for (const members of toggleGroups()) {
-    const options = new Map();
-    for (const el of members) {
-      const text = label(ownLabel(el) || el.textContent || nearbyText([el], []) || el.value);
-      if (text && !options.has(text)) options.set(text, el);
-    }
-    const type = toggleType(members[0]);
-    const single = members.length === 1;
-    if (single && type !== "checkbox") continue;
-    const question = groupLabel(members, [...options.keys()]);
-    add(members[0], {
-      kind: single ? "checkbox" : type === "checkbox" ? "choices" : "choice",
-      label: question || [...options.keys()].join(" / "), options, members,
-    }, clean([...options].filter(([, el]) => isOn(el)).map(([text]) => text).join(", ")));
-  }
-
+  scanToggles(add);
   const inDates = new Set();
   for (const date of dates.find(CONTROLS)) {
     for (const el of date.members) inDates.add(el);
@@ -122,12 +146,8 @@ async function scan(open = true, done = []) {
   }
 
   for (const el of document.querySelectorAll(`input, select, textarea, [role=combobox], ${MENU_BUTTON}`)) {
-    if (inDates.has(el)) continue;
+    if (inDates.has(el) || isNoField(el)) continue;
     const type = el.tagName === "INPUT" ? el.type : "";
-    if (["hidden", "submit", "button", "reset", "image", "password", "radio", "checkbox", "range",
-      "color"].includes(type)) continue;
-    if (el.disabled || el.getAttribute("aria-hidden") === "true") continue;
-    if (el.closest(".iti__country-container, .iti__dropdown-content, [role=listbox], [role=search]")) continue; // phone country picker
 
     if (type === "file") { // usually hidden behind a button, so visibility does not matter
       // Its own label may only say "Attach", so add what stands around it.
@@ -147,16 +167,8 @@ async function scan(open = true, done = []) {
     if (!text) continue;
 
     if (el.tagName === "SELECT") {
-      const options = new Map();
-      for (const o of el.options) {
-        const name = clean(o.textContent);
-        if (name && o.value && !o.disabled && !options.has(name)) options.set(name, o);
-      }
-      const chosen = [...el.selectedOptions].filter((o) => o.value && !o.disabled);
-      // A dropdown without an empty choice always has a value; it counts as not yet answered.
-      const touched = el.multiple || [...el.options].some((o) => !o.value || o.disabled);
-      add(el, { kind: el.multiple ? "choices" : "choice", label: text, options },
-        touched ? clean(chosen.map((o) => o.textContent).join(", ")) : "");
+      const [options, chosen] = selectOptions(el);
+      add(el, { kind: el.multiple ? "choices" : "choice", label: text, options }, chosen);
     } else if (combo) {
       const value = comboValue(el);
       let texts = [];

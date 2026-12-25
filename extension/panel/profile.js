@@ -7,6 +7,7 @@ import { learnFrom } from "./learning.js";
 import { server } from "./server.js";
 import { disk, pack, profile, recall, remember, toBytes, toText } from "./storage.js";
 
+// Reads the text of a resume.json, and refuses anything else.
 function parseResume(text) {
   const resume = JSON.parse(text);
   if (!resume || typeof resume !== "object" || !resume.contact) {
@@ -102,6 +103,7 @@ export async function load() {
 
 // ---------- What the user can do ----------
 
+// Starts using a folder that the user chose.
 export async function useFolder(handle) {
   if (await handle.requestPermission({ mode: "readwrite" }) !== "granted") {
     throw new Error("Chrome was not allowed to use the folder. Your profile is kept until Chrome closes.");
@@ -112,6 +114,7 @@ export async function useFolder(handle) {
   learnFrom([]); // answers that could not be saved while the folder was not available
 }
 
+// Lets the user choose a folder, and remembers it.
 export async function pickFolder() {
   if (!window.showDirectoryPicker) throw new Error("This browser cannot save to a folder. Use Export instead.");
   const handle = await showDirectoryPicker({ id: "applyporter", mode: "readwrite" });
@@ -119,6 +122,7 @@ export async function pickFolder() {
   await remember("folder", handle);
 }
 
+// Asks Chrome for access to the folder again.
 export async function reconnect() {
   await useFolder(await recall("folder"));
   if (profile.resume) openTab("fill");
@@ -141,6 +145,7 @@ export async function readResume() {
   } finally { showProfile(); }
 }
 
+// Takes a new resume file and has it read.
 export async function chooseResume(file) {
   // An imported or saved resume.json without its original file only needs the file.
   const known = profile.resume && !profile.file;
@@ -150,12 +155,14 @@ export async function chooseResume(file) {
   if (!known) await readResume();
 }
 
+// Uses a resume.json that was exported before.
 export async function importResume(file) {
   profile.resume = parseResume(await file.text());
   await save("resume");
   showProfile();
 }
 
+// Adds the facts of a facts.json that was exported before.
 export async function importFacts(file) {
   await mergeFacts(parseFacts(await file.text()));
   classifyFacts().catch(() => {}); // tried again before filling

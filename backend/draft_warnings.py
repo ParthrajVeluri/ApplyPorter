@@ -72,43 +72,70 @@ def closeness_to_sources(found, lines):
     return scores
 
 
+class Sources:
+    """What a draft may be based on, in the forms in which the checks need it."""
+
+    def __init__(self, field, lines, posting):
+        """lines: those of the profile. posting: the text of the job page."""
+        profile = " ".join(f"{name} {value}" for name, value in lines.values())
+        page = f"{field.label} {posting}"
+        first = [line for line in posting.splitlines() if line.strip()][:2]  # usually name the job and the company
+        self.lines = lines
+        self.stated = phrase(f"{field.label} {profile}")
+        self.words, self.numbers = set(words(profile)), set(numbers_in(profile))
+        self.page_words, self.page_numbers = set(words(page)), set(numbers_in(page))
+        self.title_words = set(words(f"{field.label} {' '.join(first)}"))
+
+
 def draft_warnings(field, found, names, lines, posting):
-    """For each sentence: why it may be made up, or an empty string. Nothing is sent anywhere."""
-    profile = set(words(" ".join(f"{a} {b}" for a, b in lines.values())))
-    page = set(words(f"{field.label} {posting}"))
-    known = set(numbers_in(" ".join(f"{a} {b}" for a, b in lines.values())))
-    asked = set(numbers_in(f"{field.label} {posting}"))
-    first = [line for line in posting.splitlines() if line.strip()][:2]  # usually name the job and the company
-    title = set(words(f"{field.label} {' '.join(first)}"))
-    stated = phrase(f"{field.label} {' '.join(f'{a} {b}' for a, b in lines.values())}")
-    personal = [bool(cited(lines, references or [])) for _, references in found]
-    near = closeness_to_sources(found, lines)
-    warnings = []
-    for i, (text, references) in enumerate(found):
-        named = [n for n in dict.fromkeys([*names_in(text), *(n for n in names if phrase(n) in phrase(text))])]
-        nothing = references is not None and not personal[i] and all(r.strip() in "-–" or r.strip().lower() == "none" for r in references)
-        motives = [w for w in WORDS["motive"] if phrase(w) in phrase(text) and phrase(w) not in stated]
-        # What the job page says may be part of a plan, but not of the applicant's past.
-        past = personal[i] and not mentions(text, WORDS["plans"])
-        mine = phrase(" ".join(f"{lines[k][0]} {lines[k][1]}" for k in cited(lines, references or [])))
-        leading = [w for w in WORDS["leading"] if past and phrase(w) in phrase(text) and phrase(w) not in mine]
-        warning = ""
-        if phrase(text) in stated:  # the user confirmed it, or wrote it
-            pass
-        elif wrong := [n for n in numbers_in(text) if n not in known and (n not in asked or past)] or [
-                a for a in amounts_in(text) if past and phrase(a) not in stated]:
-            warning = f"“{wrong[0]}” is not in your resume or facts"
-        elif wrong := [n for n in named if unknown_name(n, profile | page)]:
-            warning = f"“{wrong[0]}” is not in your resume, your facts or the job description"
-        elif wrong := [n for n in named if past and unknown_name(n, profile | title)]:
-            warning = f"“{wrong[0]}” is in the job description, but not in your resume or facts"
-        elif leading:
-            warning = f"“{leading[0]}”: the lines given for this do not say so"
-        elif motives:
-            warning = f"“{motives[0]}”: your resume and facts do not state this feeling or motive"
-        elif not nothing and not personal[i]:
-            warning = "No line of your resume or facts was given for this"
-        elif personal[i] and near[i] is not None and near[i] < FAR:
-            warning = "The lines given for this seem to be about something else"
-        warnings.append(warning)
-    return warnings
+    """For each sentence: why it may be made up, or an empty string. Nothing is sent anywhere.
+
+    found  the sentences, each with the lines that the model gave for it
+    names  the names that the model says it used
+    """
+    sources = Sources(field, lines, posting)
+    return [warning_for(text, references, names, near, sources)
+            for (text, references), near in zip(found, closeness_to_sources(found, lines))]
+
+
+def warning_for(text, references, names, near, sources):
+    """Why one sentence may be made up, or an empty string. near: how close it is to its lines."""
+    if phrase(text) in sources.stated:  # the user confirmed it, or wrote it
+        return ""
+    keys = cited(sources.lines, references or [])
+    # What the job page says may be part of a plan, but not of the applicant's past.
+    past = bool(keys) and not mentions(text, WORDS["plans"])
+
+    for number in numbers_in(text):
+        if number not in sources.numbers and (past or number not in sources.page_numbers):
+            return f"“{number}” is not in your resume or facts"
+    for amount in amounts_in(text) if past else []:
+        if phrase(amount) not in sources.stated:
+            return f"“{amount}” is not in your resume or facts"
+
+    used = [*dict.fromkeys([*names_in(text), *(n for n in names if phrase(n) in phrase(text))])]
+    for name in used:
+        if unknown_name(name, sources.words | sources.page_words):
+            return f"“{name}” is not in your resume, your facts or the job description"
+    for name in used if past else []:
+        if unknown_name(name, sources.words | sources.title_words):
+            return f"“{name}” is in the job description, but not in your resume or facts"
+
+    given = phrase(" ".join(f"{sources.lines[k][0]} {sources.lines[k][1]}" for k in keys))
+    for word in WORDS["leading"] if past else []:
+        if phrase(word) in phrase(text) and phrase(word) not in given:
+            return f"“{word}”: the lines given for this do not say so"
+    for word in WORDS["motive"]:
+        if phrase(word) in phrase(text) and phrase(word) not in sources.stated:
+            return f"“{word}”: your resume and facts do not state this feeling or motive"
+
+    if not keys and not says_nothing_personal(references):
+        return "No line of your resume or facts was given for this"
+    if keys and near is not None and near < FAR:
+        return "The lines given for this seem to be about something else"
+    return ""
+
+
+def says_nothing_personal(references):
+    """Whether the model marked a sentence as not being about the applicant, with [-] or [none]."""
+    return references is not None and all(r.strip() in "-–" or r.strip().lower() == "none" for r in references)

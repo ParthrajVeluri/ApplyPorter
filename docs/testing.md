@@ -1,0 +1,72 @@
+# Testing
+
+## Automated tests
+
+```sh
+.venv/bin/python -m playwright install chromium      # once
+.venv/bin/python -m pytest                           # everything, about 10 minutes
+.venv/bin/python -m pytest tests/test_facts.py       # one file
+.venv/bin/python -m pytest -k dates                  # tests with "dates" in their name
+```
+
+Your own server can keep running: the tests start one on a free port and use it for the whole run. They never call
+a real AI model; any attempt fails the test.
+
+| File | What it tests |
+|---|---|
+| `test_form_filler.py` | The checks on the AI's answers, and drafts |
+| `test_simple_fields.py` | Answers from the resume, blocks, and draft warnings |
+| `test_facts.py` | Learning, private facts and voluntary questions |
+| `test_similar.py` | Sorting questions with the small language model |
+| `test_model.py` | OpenAI and Ollama calls, costs, limits, settings |
+| `test_modes.py` | Dev and prod mode, test pages and copies |
+| `test_extension.py` | The real extension in Chromium: filling, facts, files |
+| `test_pages.py` | The same with several steps, blocks and dates |
+| `test_docs.py` | That everything is documented and links work |
+| `conftest.py` | Shared parts: the test server, made-up facts, the block on real AI calls |
+
+Some tests need your own `Resume.pdf` and `resume.json` in the project folder, and are skipped without them. Make the
+second with `.venv/bin/python -m backend.resume_reader Resume.pdf`. **Never write details from them into a test.**
+
+The browser tests are slow. To save time, run `test_extension.py` and `test_pages.py` at the same time in two
+terminals. With more than three at once, they can run out of time.
+
+### Test data
+
+| Path | What it is |
+|---|---|
+| `tests/data/test.config` | The settings of the tests |
+| `tests/data/questions.json` | Questions of each kind |
+| `tests/data/options.json` | Options of voluntary questions |
+| `tests/data/claims.json` | True and false sentences for the draft warnings |
+| `tests/resumes/` | Resumes with two columns, without headings, in Spanish, and scanned |
+
+### Adding a test
+
+- **A decision** (which answer, which warning): add it to a Python test. These take milliseconds.
+- **Something on a page:** add the field to a page in `dev/pages/`, and check it in `test_pages.py`.
+- A replaced model function goes in as `monkeypatch.setattr(model, "chat", ...)`, which works everywhere.
+
+## Test pages
+
+Start the server in dev mode and open <http://localhost:8000/>. No page sends anything.
+
+| Page | What it has |
+|---|---|
+| `form.html` | One page with every kind of field |
+| `workday.html` | An application with several steps, like Workday |
+| `blocks.html` | Jobs, schools and projects to add. Try `?style=save`, `dialog`, `open`, `flat` or `filled` |
+| `dates.html` | Every kind of date field |
+| `empty.html` | No form |
+
+## Copies of real pages
+
+Never test on a company's live page. Make a copy:
+
+```sh
+.venv/bin/python -m dev.clone_page <url>
+```
+
+[clone_page.py](../dev/clone_page.py) opens the page once and saves its files in `dev/clones/`, which is not in git.
+After a restart, the list at <http://localhost:8000/> links to it. [pages.py](../dev/pages.py) refuses everything
+the copy tries to send, and tells the browser to block all other addresses.

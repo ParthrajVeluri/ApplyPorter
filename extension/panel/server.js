@@ -6,9 +6,11 @@ import { $ } from "./dom.js";
 // said last time counts, and prod if it was never asked.
 let mode = "prod";
 const known = chrome.storage.local.get({ mode }).then((saved) => { mode = saved.mode; });
+// Whether to show costs and technical details.
 export const inDevMode = () => mode === "dev";
 
 let pending = null; // cancels the request that the Stop button should end
+// Ends the request that is waiting for the AI.
 export const cancelRequest = () => pending?.abort();
 
 // The time that the AI has been busy, below the progress bar.
