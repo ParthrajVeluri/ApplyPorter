@@ -1,0 +1,38 @@
+# Secrets & environment variables
+.env
+.env.*
+
+# Python virtual environments & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Node dependencies
+node_modules/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Other
+Resume.pdf
+resume.json
+Resume_latex.tex
+facts.json
+test_resumes/scanned.pdf
+facts.backup.json
+facts.damaged-*.json
+
+# Language model, fetched by similar.py
+models/
+
+# Saved copies of real application pages
+tests/clones/
+
+drafts.json
+facts.numbers.json
+
+# Browser recordings, which hold cookies and what was typed
+*.har
