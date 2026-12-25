@@ -20,7 +20,7 @@ The commands are for Linux and WSL.
    Poppler reads PDFs, Tesseract reads scans, and the other two read Word, HTML and LaTeX files.
 2. Get the small language model that compares questions (free, about 120 MB, runs on the processor):
    ```sh
-   .venv/bin/python -m backend.similar
+   .venv/bin/python -m backend.language.similar
    ```
 3. Create a file `.env` in this folder with your key. It stays on the server and is not in git.
    ```
@@ -58,11 +58,11 @@ The commands are for Linux and WSL.
 ```
 server.py             the web addresses of the server: start reading here
 applyporter.config    all settings, including dev or prod mode
-backend/              decides every answer
+backend/              decides every answer, with one folder for each subject
 extension/panel/      the side panel: start with main.js
 extension/page/       reads and fills in the job page
 dev/                  test pages, and a tool that copies real pages
-tests/                the automated tests
+tests/                the automated tests: unit/ is fast, browser/ uses the real extension
 docs/                 the guides below
 logo/                 the logos
 ```

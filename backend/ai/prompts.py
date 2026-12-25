@@ -2,7 +2,7 @@
 
 Measure the cost after each change (see docs/ai-and-costs.md).
 """
-from backend.labels import DECLINE, SELF_ID
+from backend.language.labels import DECLINE, SELF_ID
 
 # ---------- Reading a resume ----------
 

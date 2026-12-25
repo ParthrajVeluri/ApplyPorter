@@ -8,7 +8,7 @@ python-dotenv
 babel
 python-stdnum
 pycountry
-# To find similar questions. After installing, run: python -m backend.similar
+# To find similar questions. After installing, run: python -m backend.language.similar
 # Without it the app still works, but asks you more often.
 onnxruntime
 tokenizers<1

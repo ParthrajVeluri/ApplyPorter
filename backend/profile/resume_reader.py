@@ -2,9 +2,9 @@
 """Convert any resume into structured JSON with the AI model set in applyporter.config.
 
 Usage:
-    python -m backend.resume_reader resume.pdf              # writes resume.json next to it
-    python -m backend.resume_reader cv.docx out.json
-    python -m backend.resume_reader scan.png
+    python -m backend.profile.resume_reader resume.pdf              # writes resume.json next to it
+    python -m backend.profile.resume_reader cv.docx out.json
+    python -m backend.profile.resume_reader scan.png
 
 Input:    PDF (including scans), Word, ODT, RTF, images, HTML, LaTeX, Markdown, text
 Requires: pip install -r requirements.txt, and an OpenAI key in .env or Ollama running
@@ -20,11 +20,11 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-from backend import model
-from backend.prompts import RESUME_PROMPT
-from backend.replies import Resume
+from backend.ai import model
+from backend.ai.prompts import RESUME_PROMPT
+from backend.ai.replies import Resume
+from backend.language.text import phrase, strings, words
 from backend.settings import AppError, model_name
-from backend.text import phrase, strings, words
 
 OFFICE = {".doc", ".docx", ".odt", ".rtf"}
 IMAGES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}

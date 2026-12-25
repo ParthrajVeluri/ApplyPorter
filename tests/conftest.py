@@ -32,7 +32,7 @@ TEST_FACTS = [
 @pytest.fixture(autouse=True)
 def no_real_model(monkeypatch):
     """No test may reach OpenAI or Ollama, or use the real key."""
-    from backend import model
+    from backend.ai import model
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-real-key")
 
     def refuse(*_, **__):
@@ -63,7 +63,7 @@ def resume():
     """What was read from the developer's own resume."""
     path = ROOT / "resume.json"
     if not path.is_file() or not (ROOT / "Resume.pdf").is_file():
-        pytest.skip("needs your Resume.pdf, and resume.json made with python -m backend.resume_reader")
+        pytest.skip("needs your Resume.pdf, and resume.json made with python -m backend.profile.resume_reader")
     return json.loads(path.read_text(encoding="utf-8"))
 
 

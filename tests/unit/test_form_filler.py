@@ -3,15 +3,16 @@ import json
 
 import pytest
 
-from backend import answers, model
-from backend.answers import answer_fields
-from backend.checks import check_answer
-from backend.costs import LimitReached
-from backend.draft_warnings import unknown_name
-from backend.drafts import draft_answers, draft_length, is_general, job_text
-from backend.form import Fact, Field, Profile
-from backend.profile_lines import cited, profile_lines
-from backend.replies import AnswersAndDrafts, Draft, Drafts, ModelAnswers
+from backend.ai import model
+from backend.ai.costs import LimitReached
+from backend.ai.replies import AnswersAndDrafts, Draft, Drafts, ModelAnswers
+from backend.drafting.draft_warnings import unknown_name
+from backend.drafting.drafts import draft_answers, draft_length, is_general, job_text
+from backend.filling import answers
+from backend.filling.answers import answer_fields
+from backend.filling.checks import check_answer
+from backend.filling.form import Fact, Field, Profile
+from backend.profile.profile_lines import cited, profile_lines
 
 
 

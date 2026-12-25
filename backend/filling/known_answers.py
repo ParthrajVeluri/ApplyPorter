@@ -3,16 +3,16 @@ for what only the user can do. Certain matches only.
 """
 from urllib.parse import urlsplit
 
-from backend import similar
-from backend.checks import fits
-from backend.facts import same_question, usable
-from backend.form import Answer, CHOICES, ONLY_YOU, REMEMBERED, WRITTEN
-from backend.labels import LABELS, WORDS
-from backend.self_id import is_labelled
-from backend.simple_fields import (
+from backend.filling.checks import fits
+from backend.filling.form import Answer, CHOICES, ONLY_YOU, REMEMBERED, WRITTEN
+from backend.filling.self_id import is_labelled
+from backend.filling.simple_fields import (
     choose, from_resume, key_of, lookup, NOT_IN_RESUME, pick, plain, same_country, same_region,
     same_text, section_key, section_value, value_for)
-from backend.text import mentions, phrase, words
+from backend.language import similar
+from backend.language.labels import LABELS, WORDS
+from backend.language.text import mentions, phrase, words
+from backend.profile.facts import same_question, usable
 
 # ---------- Files ----------
 

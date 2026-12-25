@@ -3,16 +3,21 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from conftest import ROOT
 
-from backend import answers, learning, model, self_id, settings, similar
-from backend.answers import answer_fields
-from backend.facts import relevant, tokens
-from backend.form import ASK_ONCE, Fact, Field, Profile
-from backend.known_answers import file_purpose
-from backend.labels import DECLINE, LABELS, SELF_ID
-from backend.learning import MAX_TOPIC, MAX_WORDINGS, Observation, classify, looks_secret, tidy
-from backend.replies import ModelAnswers, OptionLabel, SelfIdQuestion, SelfIdQuestions
-from backend.self_id import option_label, self_id_answer
+from backend import settings
+from backend.ai import model
+from backend.ai.replies import ModelAnswers, OptionLabel, SelfIdQuestion, SelfIdQuestions
+from backend.filling import answers, self_id
+from backend.filling.answers import answer_fields
+from backend.filling.form import ASK_ONCE, Fact, Field, Profile
+from backend.filling.known_answers import file_purpose
+from backend.filling.self_id import option_label, self_id_answer
+from backend.language import similar
+from backend.language.labels import DECLINE, LABELS, SELF_ID
+from backend.profile import learning
+from backend.profile.facts import relevant, tokens
+from backend.profile.learning import MAX_TOPIC, MAX_WORDINGS, Observation, classify, looks_secret, tidy
 
 
 SECRET = "Zorbian"  # stands for a private answer that no model may see
@@ -258,8 +263,7 @@ def test_the_common_labels_are_valid():
 
 def test_common_options_are_labelled_right():
     """The free word list may leave an option to the model, but must not be wrong."""
-    from pathlib import Path
-    options = json.loads((Path(__file__).with_name("data") / "options.json").read_text(encoding="utf-8"))
+    options = json.loads((ROOT / "tests/data/options.json").read_text(encoding="utf-8"))
     found = [(option_label(question, kind, option), label) for part in options.values()
              for question, kind, labels in part for option, label in labels.items()]
     assert all(mine in (None, right) for mine, right in found)

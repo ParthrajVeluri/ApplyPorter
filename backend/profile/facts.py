@@ -3,9 +3,9 @@
 facts.json is on the user's device; the extension sends the facts along. A fact that is private,
 or not known to be public, never leaves usable(), so no model sees it.
 """
-from backend import similar
+from backend.language import similar
+from backend.language.text import phrase, words
 from backend.settings import settings
-from backend.text import phrase, words
 
 
 def usable(facts):

@@ -7,9 +7,10 @@ from conftest import ROOT
 from playwright.sync_api import expect
 from test_extension import READ, USE_FOLDER, browser, facts_of, open_panel, show_tab  # noqa: F401  (browser is a fixture)
 
-from backend import answers, model
-from backend.costs import LimitReached
-from backend.replies import AnswersAndDrafts, Draft, Drafts
+from backend.ai import model
+from backend.ai.costs import LimitReached
+from backend.ai.replies import AnswersAndDrafts, Draft, Drafts
+from backend.filling import answers
 
 
 RESUME = {

@@ -11,13 +11,13 @@ from uuid import uuid4
 from pydantic import BaseModel
 from stdnum import iban
 
-from backend import similar
-from backend.facts import same_question
-from backend.form import CHOICES, Fact
-from backend.labels import LABELS, WORDS
-from backend.places import names_a_country
-from backend.self_id import _labelled, option_label, self_id_by_options, self_id_kind
-from backend.text import mentions, phrase, words
+from backend.filling.form import CHOICES, Fact
+from backend.filling.self_id import _labelled, option_label, self_id_by_options, self_id_kind
+from backend.language import similar
+from backend.language.labels import LABELS, WORDS
+from backend.language.places import names_a_country
+from backend.language.text import mentions, phrase, words
+from backend.profile.facts import same_question
 
 
 class Observation(BaseModel):

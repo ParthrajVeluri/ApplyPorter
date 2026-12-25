@@ -3,10 +3,10 @@
 It misses many wrong claims that have no wrong number or name, so an unmarked draft is not
 proven to be right. Its quality is measured with tests/data/claims.json.
 """
-from backend import similar
-from backend.labels import WORDS
-from backend.profile_lines import cited
-from backend.text import mentions, phrase, words
+from backend.language import similar
+from backend.language.labels import WORDS
+from backend.language.text import mentions, phrase, words
+from backend.profile.profile_lines import cited
 
 # ---------- Names ----------
 

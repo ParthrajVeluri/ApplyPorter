@@ -23,16 +23,16 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from backend import similar
-from backend.answers import QUESTIONS, answer_fields
-from backend.costs import spending
-from backend.drafts import draft_answers, is_general
-from backend.form import Fact, Field, Profile
-from backend.learning import Observation, classify, learn, tidy
-from backend.model import on_gpu
-from backend.resume_reader import ask_model, check, read_text
+from backend.ai.costs import spending
+from backend.ai.model import on_gpu
+from backend.drafting.drafts import draft_answers, is_general
+from backend.filling.answers import QUESTIONS, answer_fields
+from backend.filling.form import Fact, Field, Profile
+from backend.filling.simple_fields import entries_of, section_kind
+from backend.language import similar
+from backend.profile.learning import Observation, classify, learn, tidy
+from backend.profile.resume_reader import ask_model, check, read_text
 from backend.settings import ROOT, UNAVAILABLE, AppError, in_dev_mode, model_name, provider, settings
-from backend.simple_fields import entries_of, section_kind
 
 PORT = 8000
 

@@ -6,14 +6,14 @@ means "I don't want to answer" is chosen, unless the user switched that off.
 """
 import json
 
-from backend import model
-from backend.checks import fits
-from backend.facts import exact_options, same_question
-from backend.form import Answer, CHOICES, DECLINED
-from backend.labels import BROADER, DECLINE, LABELS, SELF_ID, WORDS
-from backend.prompts import SELF_ID_TASK
-from backend.replies import SelfIdQuestions
-from backend.text import mentions, phrase
+from backend.ai import model
+from backend.ai.prompts import SELF_ID_TASK
+from backend.ai.replies import SelfIdQuestions
+from backend.filling.checks import fits
+from backend.filling.form import Answer, CHOICES, DECLINED
+from backend.language.labels import BROADER, DECLINE, LABELS, SELF_ID, WORDS
+from backend.language.text import mentions, phrase
+from backend.profile.facts import exact_options, same_question
 
 # ---------- What a question asks, and what its options mean ----------
 

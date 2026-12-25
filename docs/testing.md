@@ -5,12 +5,15 @@
 ```sh
 .venv/bin/python -m playwright install chromium      # once
 .venv/bin/python -m pytest                           # everything, about 10 minutes
-.venv/bin/python -m pytest tests/test_facts.py       # one file
+.venv/bin/python -m pytest tests/unit                # without the browser, quick
+.venv/bin/python -m pytest tests/unit/test_facts.py  # one file
 .venv/bin/python -m pytest -k dates                  # tests with "dates" in their name
 ```
 
 Your own server can keep running: the tests start one on a free port and use it for the whole run. They never call
 a real AI model; any attempt fails the test.
+
+**`tests/unit/`: fast, without a browser**
 
 | File | What it tests |
 |---|---|
@@ -20,13 +23,19 @@ a real AI model; any attempt fails the test.
 | `test_similar.py` | Sorting questions with the small language model |
 | `test_model.py` | OpenAI and Ollama calls, costs, limits, settings |
 | `test_modes.py` | Dev and prod mode, test pages and copies |
+| `test_docs.py` | That everything is documented and links work |
+
+**`tests/browser/`: the real extension in Chromium, slow**
+
+| File | What it tests |
+|---|---|
 | `test_extension.py` | The real extension in Chromium: filling, facts, files |
 | `test_pages.py` | The same with several steps, blocks and dates |
-| `test_docs.py` | That everything is documented and links work |
-| `conftest.py` | Shared parts: the test server, made-up facts, the block on real AI calls |
+
+`tests/conftest.py` has the shared parts: the test server, made-up facts, and the block on real AI calls.
 
 Some tests need your own `Resume.pdf` and `resume.json` in the project folder, and are skipped without them. Make the
-second with `.venv/bin/python -m backend.resume_reader Resume.pdf`. **Never write details from them into a test.**
+second with `.venv/bin/python -m backend.profile.resume_reader Resume.pdf`. **Never write details from them into a test.**
 
 The browser tests are slow. To save time, run `test_extension.py` and `test_pages.py` at the same time in two
 terminals. With more than three at once, they can run out of time.

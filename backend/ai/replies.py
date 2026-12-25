@@ -9,8 +9,8 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from backend.labels import MEANINGS, SELF_ID
-from backend.text import phrase, words
+from backend.language.labels import MEANINGS, SELF_ID
+from backend.language.text import phrase, words
 
 
 def about(description):

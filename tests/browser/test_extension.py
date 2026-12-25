@@ -9,8 +9,10 @@ from conftest import ROOT, TEST_FACTS
 from playwright.sync_api import expect, sync_playwright
 
 import server
-from backend import answers, model, similar
-from backend.replies import AnswersAndDrafts, Draft, Drafts
+from backend.ai import model
+from backend.ai.replies import AnswersAndDrafts, Draft, Drafts
+from backend.filling import answers
+from backend.language import similar
 from backend.settings import settings
 
 DRAFT = "I can work in Testland, where Example Ltd plans bus routes."

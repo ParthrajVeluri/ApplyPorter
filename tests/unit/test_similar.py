@@ -1,13 +1,13 @@
 """Sorting questions with Sentence Transformers, on questions that were not used to set it up."""
 import json
-from pathlib import Path
 
 import pytest
+from conftest import ROOT
 
-from backend import similar
+from backend.language import similar
 
 
-QUESTIONS = json.loads((Path(__file__).with_name("data") / "questions.json").read_text(encoding="utf-8"))
+QUESTIONS = json.loads((ROOT / "tests/data/questions.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module", autouse=True)

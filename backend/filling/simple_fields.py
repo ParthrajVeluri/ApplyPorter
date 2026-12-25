@@ -9,10 +9,10 @@ entries of the resume, also without a model.
 from datetime import date
 from functools import cache
 
-from backend.dates import as_date, is_now, read_date
-from backend.labels import LABELS
-from backend.places import country_codes, place_parts, regions
-from backend.text import phrase, words
+from backend.language.dates import as_date, is_now, read_date
+from backend.language.labels import LABELS
+from backend.language.places import country_codes, place_parts, regions
+from backend.language.text import phrase, words
 
 NOT_IN_RESUME = LABELS["not_in_resume"]
 OPTIONAL = {"optional", "required", "opcional", "obligatorio", "facultatif", "obligatoire", "pflichtfeld"}

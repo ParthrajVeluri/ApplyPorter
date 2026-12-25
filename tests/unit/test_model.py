@@ -10,15 +10,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 import server
-from backend import costs, model, settings
-from backend.answers import answer_fields
-from backend.costs import LimitReached, asking, estimate, spending
-from backend.drafts import draft_answers
-from backend.form import Field, Profile
-from backend.profile_lines import profile_lines, show_resume
-from backend.replies import Draft, Drafts, ModelAnswers, SelfIdQuestions
+from backend import settings
+from backend.ai import costs, model
+from backend.ai.costs import LimitReached, asking, estimate, spending
+from backend.ai.replies import Draft, Drafts, ModelAnswers, SelfIdQuestions
+from backend.drafting.drafts import draft_answers
+from backend.filling.answers import answer_fields
+from backend.filling.form import Field, Profile
+from backend.language.text import strings
+from backend.profile.profile_lines import profile_lines, show_resume
 from backend.settings import AppError, model_name
-from backend.text import strings
 
 KEY = "sk-test-not-a-real-key"
 DEV = "[app]\nmode = dev\n"

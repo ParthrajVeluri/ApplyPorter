@@ -6,8 +6,8 @@ from functools import cache
 
 from babel import Locale
 
-from backend.labels import LABELS
-from backend.text import phrase, words
+from backend.language.labels import LABELS
+from backend.language.text import phrase, words
 
 LANGUAGES = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "sv", "da", "tr", "nb", "fi", "cs", "hu", "ro", "el", "uk", "ru")
 

@@ -10,7 +10,7 @@ from fastapi.routing import APIRoute
 import server
 from backend.settings import DEFAULTS
 
-PYTHON = [*ROOT.glob("*.py"), *ROOT.glob("backend/*.py"), *ROOT.glob("dev/*.py"), *ROOT.glob("tests/*.py")]
+PYTHON = [*ROOT.glob("*.py"), *ROOT.glob("backend/**/*.py"), *ROOT.glob("dev/*.py"), *ROOT.glob("tests/**/*.py")]
 SCRIPTS = [*ROOT.glob("extension/*.js"), *ROOT.glob("extension/p*/*.js")]
 GUIDES = [ROOT / "README.md", ROOT / "CLAUDE.md", *ROOT.glob("docs/*.md")]
 FUNCTION = re.compile(r"^ *(?:export )?(?:async )?function (\w+)|^export const (\w+) = (?:async )?\(")
@@ -25,7 +25,7 @@ def test_python_is_explained(path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     assert ast.get_docstring(tree), "The file does not say what it is for"
     # Tests have names that say what they check. Docstrings in replies.py would be sent to the model.
-    if path.parent.name == "tests" or path.name == "replies.py":
+    if path.is_relative_to(ROOT / "tests") or path.name == "replies.py":
         return
     kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
     assert [n.name for n in ast.walk(tree) if isinstance(n, kinds) and not ast.get_docstring(n)] == []
@@ -42,8 +42,8 @@ def test_scripts_are_explained(path):
 
 def test_every_file_is_in_a_guide():
     text = "\n".join(p.read_text(encoding="utf-8") for p in GUIDES)
-    files = [*ROOT.glob("backend/*.py"), *ROOT.glob("backend/data/*"), *ROOT.glob("dev/*.py"), *ROOT.glob("dev/pages/*"),
-             *SCRIPTS, *ROOT.glob("tests/*.py"), *ROOT.glob("tests/data/*")]
+    files = [*ROOT.glob("backend/**/*.py"), *ROOT.glob("backend/data/*"), *ROOT.glob("dev/*.py"), *ROOT.glob("dev/pages/*"),
+             *SCRIPTS, *ROOT.glob("tests/**/*.py"), *ROOT.glob("tests/data/*")]
     assert [p.name for p in files if p.name not in ("__init__.py",) and p.name not in text] == []
 
 

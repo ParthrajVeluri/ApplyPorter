@@ -36,6 +36,6 @@ Use `mode = dev` in `applyporter.config` first, and restart the server. Error me
 
 | What you see | What to do |
 |---|---|
-| Tests are skipped | They need `Resume.pdf` and `resume.json`, or `python -m backend.similar` was not run |
+| Tests are skipped | They need `Resume.pdf` and `resume.json`, or `python -m backend.language.similar` was not run |
 | "Executable doesn't exist" | Run `.venv/bin/python -m playwright install chromium` |
 | Browser tests run out of time | Run fewer at the same time |

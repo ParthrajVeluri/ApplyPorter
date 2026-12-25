@@ -3,13 +3,13 @@ support stays blank.
 """
 from datetime import datetime
 
-from backend.dates import date_in
-from backend.form import Answer, ASK_ONCE, CHOICES, OTHER_COUNTRY, UNKNOWN, WRITTEN
-from backend.labels import LABELS
-from backend.places import countries_in
-from backend.profile_lines import cited, describe
-from backend.simple_fields import same_text
-from backend.text import phrase, words
+from backend.filling.form import Answer, ASK_ONCE, CHOICES, OTHER_COUNTRY, UNKNOWN, WRITTEN
+from backend.filling.simple_fields import same_text
+from backend.language.dates import date_in
+from backend.language.labels import LABELS
+from backend.language.places import countries_in
+from backend.language.text import phrase, words
+from backend.profile.profile_lines import cited, describe
 
 
 def squeeze(text):

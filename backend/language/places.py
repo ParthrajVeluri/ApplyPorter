@@ -3,8 +3,8 @@ from functools import cache
 
 from babel import Locale
 
-from backend.dates import LANGUAGES
-from backend.text import phrase, words
+from backend.language.dates import LANGUAGES
+from backend.language.text import phrase, words
 
 
 @cache

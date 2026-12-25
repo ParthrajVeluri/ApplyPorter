@@ -10,7 +10,7 @@ decides on an answer; it only sorts questions, and picks what may be relevant.
 
 Everything returns None while the model is not loaded or not there.
 
-    python -m backend.similar    gets the model and calculates the numbers of the
+    python -m backend.language.similar    gets the model and calculates the numbers of the
                                  examples. Do this once after installing, when building the
                                  server, and after changing the examples in form_labels.json.
 """
@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
-from backend.labels import LABELS
+from backend.language.labels import LABELS
 from backend.settings import DATA, ROOT
 
 FILES = ROOT / "models"
@@ -73,7 +73,7 @@ def open_model():
     from tokenizers import Tokenizer
     model, tokenizer = (FILES / Path(name).name for name in CHECKSUMS)
     if not model.is_file() or not tokenizer.is_file():
-        raise OSError("run python -m backend.similar first")
+        raise OSError("run python -m backend.language.similar first")
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = 1  # more is not faster for texts this short
     options.enable_cpu_mem_arena = False

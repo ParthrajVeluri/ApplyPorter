@@ -42,7 +42,7 @@ what to do with it, and the panel saves it as a fact. This is free.
 
 ## Who answers a field
 
-`answer_fields()` in [answers.py](../backend/answers.py) takes the first of these that works:
+`answer_fields()` in [answers.py](../backend/filling/answers.py) takes the first of these that works:
 
 | Order | Source | Example | Cost |
 |---|---|---|---|
@@ -61,7 +61,7 @@ If nothing works, the field stays blank and the panel says why.
 |---|---|
 | Never submit | `withoutSubmitting()` in [enter.js](../extension/page/enter.js) blocks submission while the scripts work. They click only answers, "Add" and "Save" in a block |
 | Never fill in without a click | `fill()` in [filling.js](../extension/panel/filling.js) is started only by the button. Nothing is added to a page before that, or before "Read this job" |
-| Never make up facts | The AI must name the profile lines it used. `check_answer()` in [checks.py](../backend/checks.py) refuses what they do not say. Drafts are marked by [draft_warnings.py](../backend/draft_warnings.py) |
-| Never send self-identification answers or private facts to AI | `usable()` in [facts.py](../backend/facts.py) lets only facts through that are marked as not private. [self_id.py](../backend/self_id.py) compares the answers itself |
+| Never make up facts | The AI must name the profile lines it used. `check_answer()` in [checks.py](../backend/filling/checks.py) refuses what they do not say. Drafts are marked by [draft_warnings.py](../backend/drafting/draft_warnings.py) |
+| Never send self-identification answers or private facts to AI | `usable()` in [facts.py](../backend/profile/facts.py) lets only facts through that are marked as not private. [self_id.py](../backend/filling/self_id.py) compares the answers itself |
 | Never keep personal content on the server | There is no database. `note_problem()` in [server.py](../server.py) logs where an error happened, never its text |
-| Stay within the cost limit | `allowed_output()` in [costs.py](../backend/costs.py) refuses a call that could go over it |
+| Stay within the cost limit | `allowed_output()` in [costs.py](../backend/ai/costs.py) refuses a call that could go over it |

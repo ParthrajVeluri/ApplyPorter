@@ -1,7 +1,7 @@
 # Server addresses
 
 The extension sends JSON and gets JSON back. The exact shapes are in [server.py](../server.py) and
-[form.py](../backend/form.py). The server keeps nothing between requests.
+[form.py](../backend/filling/form.py). The server keeps nothing between requests.
 
 **Who may ask.** Only a host from `hosts`, and for POST only a Chrome extension from `extensions` (see
 [settings](settings.md)). Others get error 403.

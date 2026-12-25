@@ -65,5 +65,5 @@ See [docs/testing.md](docs/testing.md).
 ## Coding preferences
 - Must work for any resume, in any layout, profession or language. Do not tailor code or prompts to one person's resume.
 - No hardcoded regex for understanding resume text. Use a model or an NLP library.
-- Simple English, short functions, one subject per file. Every file, function and setting is explained (`tests/test_docs.py` checks this).
+- Simple English, short functions, one subject per file. Every file, function and setting is explained (`tests/unit/test_docs.py` checks this).
 - Never commit files with personal details to a public repository: `Resume.pdf`, `Resume_latex.tex`, `resume.json`, `facts.json` and `tests/resumes/scanned.pdf`.

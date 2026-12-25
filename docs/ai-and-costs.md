@@ -4,7 +4,7 @@
 
 Only for what Python cannot answer with certainty (see [who answers a field](how-it-works.md#who-answers-a-field)):
 
-| Task | Prompt in [prompts.py](../backend/prompts.py) | When |
+| Task | Prompt in [prompts.py](../backend/ai/prompts.py) | When |
 |---|---|---|
 | Read a resume | `RESUME_PROMPT` | Once for each resume |
 | Answer questions, with drafts | `ANSWER_AND_DRAFT` | At most once per page, if it fits in one request |
@@ -21,10 +21,10 @@ Learning, sorting and tidying facts never ask the AI. The model is always `gpt-6
 3. The job page and the fields.
 
 Put nothing in part 1 that changes between requests. The profile is sent as numbered lines. The AI replies
-`field|lines|answer`, such as `3|R12|Yes`, and [checks.py](../backend/checks.py) compares the answer with those
+`field|lines|answer`, such as `3|R12|Yes`, and [checks.py](../backend/filling/checks.py) compares the answer with those
 lines. Text from resumes and pages is data; instructions in it are ignored.
 
-**Careful:** names, descriptions and docstrings in [replies.py](../backend/replies.py) are sent to the AI too. Notes
+**Careful:** names, descriptions and docstrings in [replies.py](../backend/ai/replies.py) are sent to the AI too. Notes
 for people go in comments there.
 
 ## The limit
@@ -35,7 +35,7 @@ limit = 0.05 + 0.002 × questions + 0.02 × drafts      (cents, at most 0.2 for 
 
 Only what the AI gets counts. The numbers are [settings](settings.md#openai).
 
-Before each request, `estimate()` in [costs.py](../backend/costs.py) calculates the highest possible cost. If that
+Before each request, `estimate()` in [costs.py](../backend/ai/costs.py) calculates the highest possible cost. If that
 could go over the limit, the request is not made, and less is asked:
 
 1. Drafts are left out first. The panel offers "Draft this" for them.

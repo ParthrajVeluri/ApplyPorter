@@ -5,23 +5,23 @@ decides which of its answers are used. Nothing is stored or logged.
 """
 import json
 
-from backend import model
-from backend.checks import check_answer
-from backend.costs import asking, left_out, LimitReached
-from backend.drafts import (
+from backend.ai import model
+from backend.ai.costs import asking, left_out, LimitReached
+from backend.ai.prompts import ANSWER_AND_DRAFT, ANSWER_ONLY
+from backend.ai.replies import AnswersAndDrafts, ModelAnswers
+from backend.drafting.drafts import (
     check_draft, draft_size, is_open, job_text, MAX_PAGE_TOP, MAX_POSTING, reused_draft,
     wanted_length)
-from backend.facts import usable
-from backend.form import Answer, ASK_ONCE, CHOICES, ONLY_YOU, OTHER_COUNTRY
-from backend.known_answers import answer_files, known_answer
-from backend.labels import WORDS
-from backend.profile_lines import profile_lines, shared
-from backend.prompts import ANSWER_AND_DRAFT, ANSWER_ONLY
-from backend.replies import AnswersAndDrafts, ModelAnswers
-from backend.self_id import answer_self_id, decline_self_id, is_labelled, self_id_kind
+from backend.filling.checks import check_answer
+from backend.filling.form import Answer, ASK_ONCE, CHOICES, ONLY_YOU, OTHER_COUNTRY
+from backend.filling.known_answers import answer_files, known_answer
+from backend.filling.self_id import answer_self_id, decline_self_id, is_labelled, self_id_kind
+from backend.filling.simple_fields import key_of, plain
+from backend.language.labels import WORDS
+from backend.language.text import mentions, phrase
+from backend.profile.facts import usable
+from backend.profile.profile_lines import profile_lines, shared
 from backend.settings import provider
-from backend.simple_fields import key_of, plain
-from backend.text import mentions, phrase
 
 QUESTIONS = 30  # most questions in one model call
 LONG_LIST = 60  # longer option lists (countries, schools) are matched by Python instead

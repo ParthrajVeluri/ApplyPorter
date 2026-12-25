@@ -9,15 +9,15 @@ import re
 
 from nltk.tokenize.punkt import PunktSentenceTokenizer
 
-from backend import model
-from backend.costs import asking, left_out, LimitReached
-from backend.draft_warnings import draft_warnings, known_word, names_in
-from backend.form import Answer, Sentence
-from backend.labels import WORDS
-from backend.profile_lines import cited, describe, profile_lines, shared
-from backend.prompts import DRAFT_PROMPT
-from backend.replies import Drafts
-from backend.text import mentions, phrase, words
+from backend.ai import model
+from backend.ai.costs import asking, left_out, LimitReached
+from backend.ai.prompts import DRAFT_PROMPT
+from backend.ai.replies import Drafts
+from backend.drafting.draft_warnings import draft_warnings, known_word, names_in
+from backend.filling.form import Answer, Sentence
+from backend.language.labels import WORDS
+from backend.language.text import mentions, phrase, words
+from backend.profile.profile_lines import cited, describe, profile_lines, shared
 
 MAX_POSTING = 4000  # characters of the job page used for drafts
 MAX_PAGE_TOP = 500  # characters of it used for factual answers, mainly the job's location

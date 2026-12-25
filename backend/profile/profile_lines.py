@@ -2,9 +2,9 @@
 
 The model points to line numbers instead of quoting, so it cannot invent a quote.
 """
-from backend.facts import relevant
-from backend.prompts import RULES
-from backend.text import strings, words
+from backend.ai.prompts import RULES
+from backend.language.text import strings, words
+from backend.profile.facts import relevant
 
 
 def profile_lines(profile, questions=()):

@@ -1,22 +1,23 @@
 """Simple fields and blocks that Python fills in from resume.json, without a model."""
 import json
-from pathlib import Path
 
 import pytest
+from conftest import ROOT
 from fastapi.testclient import TestClient
 
 import server
-from backend import model, similar
-from backend.dates import read_date
-from backend.draft_warnings import draft_warnings, numbers_in
-from backend.drafts import sentences_of
-from backend.form import Field, Profile
-from backend.known_answers import known_answer
-from backend.places import place_parts
-from backend.profile_lines import profile_lines
-from backend.simple_fields import section_value
+from backend.ai import model
+from backend.drafting.draft_warnings import draft_warnings, numbers_in
+from backend.drafting.drafts import sentences_of
+from backend.filling.form import Field, Profile
+from backend.filling.known_answers import known_answer
+from backend.filling.simple_fields import section_value
+from backend.language import similar
+from backend.language.dates import read_date
+from backend.language.places import place_parts
+from backend.profile.profile_lines import profile_lines
 
-CLAIMS = json.loads((Path(__file__).with_name("data") / "claims.json").read_text(encoding="utf-8"))
+CLAIMS = json.loads((ROOT / "tests/data/claims.json").read_text(encoding="utf-8"))
 JOB = {"title": "Baker", "company": "Green Bakery", "location": None, "start_date": "2019", "end_date": None, "highlights": []}
 
 

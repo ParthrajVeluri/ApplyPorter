@@ -49,7 +49,7 @@ def test_errors_in_prod_name_no_internals(config, client, caplog, name, data):  
 
 
 def test_a_missing_key_is_not_mentioned_in_prod(config, client, monkeypatch, tmp_path):  # noqa: F811
-    from backend import model
+    from backend.ai import model
     config("")
     monkeypatch.delenv("OPENAI_API_KEY")
     monkeypatch.setattr(model, "ROOT", tmp_path)

@@ -15,8 +15,8 @@ from openai.lib._pydantic import to_strict_json_schema
 from pydantic import ValidationError
 from pydantic_core import from_json
 
-from backend import costs
-from backend.costs import LimitReached
+from backend.ai import costs
+from backend.ai.costs import LimitReached
 from backend.settings import OPENAI_MODEL, ROOT, UNAVAILABLE, AppError, model_name, provider, settings
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
