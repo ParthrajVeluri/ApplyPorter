@@ -67,7 +67,9 @@ def new_user():
 class Client:
     """The portal of one user: sends requests to our server with the user's token."""
 
-    def __init__(self, port, token, origin="http://localhost:5173"):
+    def __init__(self, port, token, origin=None):
+        from backend.settings import settings
+        origin = origin or settings()["server"]["portal"]  # another one while the portal fixture runs
         self.http = httpx.Client(base_url=f"http://localhost:{port}", timeout=30,
                                  headers={"Origin": origin} | ({"Authorization": f"Bearer {token}"} if token else {}))
 

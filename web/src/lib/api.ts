@@ -101,3 +101,7 @@ export async function exportFile() {
 }
 
 export const deleteAccount = () => api.DELETE('/account')
+
+/** What the code shared with the extension uses to ask the server: reading a resume, and sorting facts. */
+export const askServer = async (path: string, body: unknown) =>
+  (await api.POST(path as '/resume', { body: body as components['schemas']['ResumeFile'] })).data

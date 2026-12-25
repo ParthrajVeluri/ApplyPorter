@@ -1,10 +1,8 @@
 // The list of facts in the Profile tab, the "Private" boxes, and tidying up a long list.
 import { $, buttons, element, guard } from "./dom.js";
-import { changeFacts, classifyFacts, editFact, keepNumbers, mergePair, noteUse, numbers, setPrivate } from "./facts.js";
-import { server } from "./server.js";
+import { changeFacts, classifyFacts, editFact, findTidy, mergePair, noteUse, putBack, setPrivate, TIDY_FROM } from "./facts.js";
 import { profile } from "./storage.js";
 
-const TIDY_FROM = 150; // facts, from which on tidying up is offered
 const unsaved = new Map(); // id -> { topic, value } of rows that are not complete yet
 
 // Shows the facts as they are now, except in the row where the user is typing.
@@ -16,7 +14,8 @@ export function showFacts() {
   const rows = profile.facts.map((fact) => factRow(fact.id, fact));
   for (const [id, fact] of unsaved) if (!profile.facts.some((f) => f.id === id)) rows.push(factRow(id, fact));
   $("facts").replaceChildren(...rows);
-  $("tidy").hidden = profile.facts.length < TIDY_FROM;
+  // Tidying up makes the list shorter, which must not end it.
+  $("tidy").hidden = profile.facts.length < TIDY_FROM && !$("tidy-list").children.length;
 }
 
 // The row of one fact, which saves what the user changes in it.
@@ -107,9 +106,7 @@ const different = new Set(); // pairs that the user wants to keep apart
 
 // Lists facts that mean the same or are not used any more. Nothing changes without a click.
 export async function tidyUp() {
-  const facts = profile.facts.map(({ value, values, previous, labels, ...rest }) => ({ ...rest, value: "" })); // answers are not needed
-  const { similar, unused, numbers: fresh } = await server("/tidy", { facts, numbers }, { quiet: true });
-  await keepNumbers(fresh);
+  const { similar, unused } = await findTidy();
   const items = [];
   const find = (id) => profile.facts.find((f) => f.id === id);
   const add = (text, actions) => {
@@ -120,14 +117,13 @@ export async function tidyUp() {
   };
   const undoable = (item, text, before) => {
     item.replaceChildren(element("div", text, "answer"), buttons({ Undo: async () => {
-      await changeFacts((list) => [...list.filter((f) => !before.some((b) => b.id === f.id)), ...before]);
+      await putBack(before);
       item.remove();
     } }));
   };
-  for (const [a, b] of similar) {
+  for (const [one, two] of similar) {
+    const [a, b] = [one.id, two.id];
     if (different.has(`${a} ${b}`)) continue;
-    const [one, two] = [find(a), find(b)];
-    if (!one || !two) continue;
     const keep = (id, gone) => async (item) => {
       const before = [find(id), find(gone)];
       if (before.some((f) => !f)) return item.remove(); // removed meanwhile
@@ -139,7 +135,7 @@ export async function tidyUp() {
       "Keep only 1": keep(a, b), "Keep only 2": keep(b, a),
       "Keep both": (item) => { different.add(`${a} ${b}`); item.remove(); } });
   }
-  for (const fact of unused.map(find).filter(Boolean)) {
+  for (const fact of unused) {
     add(`Not used for 6 months: ${fact.topic}: ${fact.value}`, {
       Remove: async (item) => {
         const before = [find(fact.id)].filter(Boolean);

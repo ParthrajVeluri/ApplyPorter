@@ -2,7 +2,7 @@
 // login, apart from the one of the portal, so that logging out of one does not end the other.
 import { AuthClient } from "../vendor/supabase-auth.js";
 import { $, element, guard } from "./dom.js";
-import { disk, remember } from "./storage.js";
+import { disk, switchUser } from "./storage.js";
 
 let auth = null; // stays null if the server needs no login
 let portal = "";
@@ -37,7 +37,7 @@ export async function setUpLogin(details) {
   $("forgot").href = `${portal}/forgot`;
   $("open-portal").href = portal;
   $("account").hidden = false;
-  auth.onAuthStateChange((_, session) => showLogin(session));
+  auth.onAuthStateChange((_, session) => { showLogin(session); if (session) guard(() => useProfileOf(session.user.id))(); });
   const settings = await fetch(`${details.url}/auth/v1/settings`, { headers }).then((r) => r.json()).catch(() => ({}));
   $("google").hidden = !settings.external?.google;
 }
@@ -47,6 +47,13 @@ function showLogin(session) {
   document.body.classList.toggle("logged-out", !session);
   $("login").hidden = !!session;
   $("account-email").textContent = session?.user.email || "";
+}
+
+// Opens the folder that this user had before, and nothing of a user before them.
+async function useProfileOf(user) {
+  const { other, changed } = await switchUser(user);
+  if (other) await chrome.storage.session.clear();
+  if (changed) location.reload();
 }
 
 // The proof of the login, which goes along with every request to our server.
@@ -78,14 +85,14 @@ export async function logInWithGoogle() {
   if (code) check(await auth.exchangeCodeForSession(code));
 }
 
-// Logs out, and leaves nothing of this user in the browser. Files in the folder stay.
+// Logs out, and clears the profile from the browser. Only a link to the folder is kept, for the next login.
 export async function logOut() {
   const saved = await chrome.storage.session.get(["resume", "facts"]);
   if (!disk.folder && (saved.resume || saved.facts?.length) && !confirm(
     "Your profile is not saved in a folder and will be removed. Export it first under Profile if you want to keep it. Log out now?")) return;
   await auth.signOut({ scope: "local" });
   await chrome.storage.session.clear();
-  await remember("folder", null);
+  await switchUser(null);
   location.reload();
 }
 

@@ -20,7 +20,9 @@ On your computer both run in Docker.
 | `pages/` | One file for each page |
 | `components/` | The table, the board, the details and the forms |
 | `components/ui/` | Made by [shadcn/ui](https://ui.shadcn.com). Add one with `npx shadcn@latest add <name>` |
+| `components/profile/` | The resume editor, the facts and tidying up |
 | `lib/auth.ts` | The login |
+| `lib/profile.ts` | The resume and facts, in the user's folder or in this tab |
 | `lib/api.ts` | Asks our server. Changes show at once, and are taken back if the server refuses them |
 | `lib/api-types.d.ts` | Made by `npm run types`. Do not edit it |
 | `index.css` | Colours and the font, the same as in the extension's `panel.css` |
@@ -36,6 +38,21 @@ The portal asks our server at `/api`, which Vite passes on to port 8000. On a re
    the rows of this user.
 
 A new account works only after its email address is confirmed. A new password ends all other logins.
+
+## The profile page
+
+The page shows and changes the same files as the extension: see [the files in the folder](data-and-privacy.md). Both use
+the code in [extension/shared/](../extension/shared/), so a rule for the files is written once.
+
+- Browsers keep permissions apart for each address, so the user picks the folder once in the portal and once in the
+  extension. Chrome may ask for permission again later.
+- Both read the folder again when their window gets the focus. The extension also does so before it fills in a form.
+- Without a folder, or in a browser that cannot use one, the profile stays in the tab until it is closed. The page says
+  so, and logging out asks whether to export first.
+- A resume is read when its file is chosen. To read it again, the user chooses the file again. The portal and the
+  extension ask first, as that replaces the corrections.
+- Changes to the resume are saved with a button, changes to facts at once.
+- Parts of `resume.json` that the editor does not show are kept.
 
 ## The database
 

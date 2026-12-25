@@ -14,11 +14,14 @@ const proxy = {
   },
 }
 
+// The extension and the portal read and write the user's folder with the same code.
+const shared = fileURLToPath(new URL('../extension/shared', import.meta.url))
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   envDir: '..',
   envPrefix: ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  server: { port: 5173, strictPort: true, proxy },
+  resolve: { alias: { '@shared': shared, '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  server: { port: 5173, strictPort: true, proxy, fs: { allow: ['.', shared] } }, // nothing else of the project
   preview: { port: 5173, strictPort: true, proxy },
 })

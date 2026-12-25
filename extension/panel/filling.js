@@ -10,6 +10,7 @@ import { sorted, usedFacts } from "./learning.js";
 import { openPage, page, scan } from "./page.js";
 import { clearResults, dropItem, show } from "./results.js";
 import { cancelRequest, server, serverInfo } from "./server.js";
+import { refresh } from "./profile.js";
 import { profile } from "./storage.js";
 import { noteJob, offerToAdd } from "./submitted.js";
 
@@ -60,6 +61,7 @@ async function fillForm() {
   usedFacts.clear();
   sorted.clear();
   progress("Looking at the form…");
+  await refresh().catch(() => {}); // without access to the folder, what the panel knows still works
 
   const frames = await openPage();
   await page(0, "ready", frames.length === 1); // a form in a frame loads by itself

@@ -20,14 +20,17 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 | [page.js](../extension/panel/page.js) | Adds the page scripts and calls their functions |
 | [results.js](../extension/panel/results.js) | The lists: drafts, left for you, filled in, already filled in |
 | [drafts.js](../extension/panel/drafts.js) | Shows drafts with their warnings, and keeps reviewed ones |
-| [profile.js](../extension/panel/profile.js) | The resume and the folder |
-| [facts.js](../extension/panel/facts.js) | Reads and changes `facts.json` safely |
+| [profile.js](../extension/panel/profile.js) | The resume and the folder, as the panel shows them |
+| [facts.js](../extension/panel/facts.js) | Connects `shared/facts.js` to the panel |
 | [fact-list.js](../extension/panel/fact-list.js) | The list of facts, the "Private" boxes, and tidying up |
 | [learning.js](../extension/panel/learning.js) | Saves what the user filled in, and asks when it is unclear |
 | [job.js](../extension/panel/job.js) | The job's name, and a description from another page |
 | [account.js](../extension/panel/account.js) | The login of the panel |
 | [submitted.js](../extension/panel/submitted.js) | "I submitted this": adds the job to the list of applications, only after that click |
-| [storage.js](../extension/panel/storage.js) | The profile in memory, and files in the folder |
+| [storage.js](../extension/panel/storage.js) | Connects `shared/files.js` to the panel |
+| [shared/files.js](../extension/shared/files.js) | The profile in memory, and files in the folder. The portal uses `shared/` too |
+| [shared/facts.js](../extension/shared/facts.js) | Reads and changes `facts.json` safely |
+| [shared/resume.js](../extension/shared/resume.js) | Loads and saves the resume |
 | [costs.js](../extension/panel/costs.js) | Counts what a page has used. Shows costs in dev mode |
 | [server.js](../extension/panel/server.js) | Sends requests to the server |
 | [dom.js](../extension/panel/dom.js) | Small helpers for showing things |
@@ -36,8 +39,8 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 the colour for light and for dark. The font is [Geist](https://github.com/vercel/geist-font), in `panel/fonts/`
 with its licence. Nothing is loaded from the internet.
 
-**Changing facts.** Always use `changeFacts()` in `facts.js`. It lets one panel write at a time, reads the file
-again before changing it, checks what was written, and keeps a backup.
+**Changing facts.** Always use `changeFacts()` in `facts.js`. It lets one window write at a time, also between the
+panel and the portal, reads the file again before changing it, checks what was written, and keeps a backup.
 
 ## The job page: `extension/page/`
 

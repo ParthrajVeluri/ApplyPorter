@@ -15,6 +15,7 @@ auth.onAuthStateChange((event) => {
 
 // Each page is its own file, so that a visitor loads only what is needed.
 const Dashboard = lazy(() => import('@/pages/dashboard'))
+const Profile = lazy(() => import('@/pages/profile'))
 const Settings = lazy(() => import('@/pages/settings'))
 const Login = lazy(() => import('@/pages/login'))
 const Forgot = lazy(() => import('@/pages/forgot'))
@@ -25,7 +26,7 @@ const Password = lazy(() => import('@/pages/password'))
 function Private() {
   const session = useSession()
   if (session === undefined) return null
-  return session ? <Shell email={session.user.email ?? ''} /> : <Navigate to="/login" replace />
+  return session ? <Shell email={session.user.email ?? ''} user={session.user.id} /> : <Navigate to="/login" replace />
 }
 
 /** Pages for visitors who are not logged in. */
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
     element: <Private />,
     children: [
       { path: '/', element: <Dashboard /> },
+      { path: '/profile', element: <Profile /> },
       { path: '/settings', element: <Settings /> },
     ],
   },

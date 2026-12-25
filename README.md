@@ -70,6 +70,7 @@ applyporter.config    all settings, including dev or prod mode
 backend/              decides every answer, with one folder for each subject
 extension/panel/      the side panel: start with main.js
 extension/page/       reads and fills in the job page
+extension/shared/     files, facts and resume: used by the panel and the portal
 web/                  the portal: start with src/main.tsx
 supabase/             the database, its access rules, and the settings of the login
 dev/                  test pages, and a tool that copies real pages

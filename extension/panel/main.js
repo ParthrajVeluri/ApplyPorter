@@ -17,7 +17,7 @@ import { fill, stop, watchPage } from "./filling.js";
 import { forgetJob, readJob, showJob, showPageTitle } from "./job.js";
 import { learnFrom, sorted, usedFacts } from "./learning.js";
 import { tabId } from "./page.js";
-import { chooseResume, importFacts, importResume, load, pickFolder, readResume, reconnect } from "./profile.js";
+import { chooseResume, importFacts, importResume, load, pickFolder, reconnect, refresh } from "./profile.js";
 import { dropItem } from "./results.js";
 import { inDevMode, serverInfo } from "./server.js";
 import { download, profile } from "./storage.js";
@@ -27,7 +27,7 @@ import { addJob, checkJob } from "./submitted.js";
 
 const CLICKS = {
   "fill": fill, "stop": stop, "read-job": readJob, "forget-job": forgetJob, "open-facts": () => openTab("profile"),
-  "pick-folder": pickFolder, "reconnect": reconnect, "read-again": readResume, "add-fact": addFact, "tidy-start": tidyUp,
+  "pick-folder": pickFolder, "reconnect": reconnect, "add-fact": addFact, "tidy-start": tidyUp,
   "learn-again": () => learnFrom([]), "export-resume": () => download("resume.json", profile.resume),
   "export-facts": () => download("facts.json", profile.facts),
   "google": logInWithGoogle, "log-out": logOut, "submitted-start": checkJob,
@@ -105,4 +105,5 @@ serverInfo().then(async (info) => { showServer(info); await setUpLogin(info.logi
 guard(async () => {
   await Promise.all([showPageTitle(), showJob()]);
   await load();
+  window.addEventListener("focus", () => refresh().catch(() => {})); // it may have changed in the portal
 })();

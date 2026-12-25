@@ -11,7 +11,7 @@ import server
 from backend.settings import DEFAULTS
 
 PYTHON = [*ROOT.glob("*.py"), *ROOT.glob("backend/**/*.py"), *ROOT.glob("dev/*.py"), *ROOT.glob("tests/**/*.py")]
-SCRIPTS = [*ROOT.glob("extension/*.js"), *ROOT.glob("extension/p*/*.js")]
+SCRIPTS = [*ROOT.glob("extension/*.js"), *ROOT.glob("extension/p*/*.js"), *ROOT.glob("extension/shared/*.js")]
 GUIDES = [ROOT / "README.md", ROOT / "CLAUDE.md", *ROOT.glob("docs/*.md")]
 FUNCTION = re.compile(r"^ *(?:export )?(?:async )?function (\w+)|^export const (\w+) = (?:async )?\(")
 

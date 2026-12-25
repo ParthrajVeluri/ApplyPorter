@@ -85,6 +85,39 @@ def test_a_deleted_account_leads_to_the_login(browser, server_port):  # noqa: F8
     expect(panel.locator("#login")).to_be_visible()
 
 
+def test_each_user_gets_their_own_folder_back(browser, server_port):  # noqa: F811
+    first, second = new_user()[0], new_user()[0]
+    _, panel = open_panel(browser, browser.site)
+
+    def log_in(email):
+        panel.fill("#email", email)
+        panel.fill("#password", PASSWORD)
+        panel.click("#log-in")
+        expect(panel.locator("#login")).to_be_hidden()
+        show_tab(panel, "profile")
+
+    def log_out():
+        show_tab(panel, "settings")
+        with panel.expect_event("load"):
+            panel.click("#log-out")
+        expect(panel.locator("#login")).to_be_visible()
+
+    log_in(first)
+    panel.evaluate("""async () => {
+        const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('My jobs', { create: true });
+        window.showDirectoryPicker = async () => folder;
+        await (await import('/panel/profile.js')).pickFolder(); }""")
+    expect(panel.locator("#place")).to_contain_text("My jobs")
+    log_out()
+    expect(panel.locator("#place")).not_to_contain_text("My jobs")
+    log_in(second)
+    panel.wait_for_timeout(1000)
+    expect(panel.locator("#place")).not_to_contain_text("My jobs")
+    log_out()
+    log_in(first)
+    expect(panel.locator("#place")).to_contain_text("My jobs")
+
+
 def test_without_a_login_the_server_refuses(server_port):
     for path in ("/resume", "/answers", "/draft", "/sections", "/general", "/learn", "/classify", "/tidy"):
         assert Client(server_port, None, "chrome-extension://x")("POST", path, {}).status_code == 401

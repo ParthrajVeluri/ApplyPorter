@@ -41,6 +41,7 @@ They create accounts at `example.com` and send emails only to the test inbox.
 | `test_accounts.py` | Logins, false logins, and that users cannot reach each other's applications |
 | `test_portal.py` | The portal in a browser |
 | `test_panel.py` | Login and "I submitted this" in the extension |
+| `test_profile.py` | The profile page, and two windows that change the same folder |
 
 `tests/portal/conftest.py` has their shared parts. `tests/conftest.py` has the shared parts: the test server, made-up facts, and the block on real AI calls.
 

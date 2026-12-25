@@ -19,6 +19,7 @@ Finding or recommending jobs is out of scope.
 See [docs/data-and-privacy.md](docs/data-and-privacy.md) for every file and every part of a fact.
 - The profile is only on the user's device: in a folder the user picks (File System Access API), or in the browser until Chrome closes. Before logout, prompt the user to export, then clear it. Warn that unexported work is lost.
 - Resume and facts are always separate files. Keep anything unknown in `facts.json`.
+- The portal and the extension use the same files in the folder, through `extension/shared/`. Code there must not use `chrome.*` or the page's elements.
 - **All writes to `facts.json` go through `changeFacts()`.** A damaged file is set aside, never overwritten.
 - **Learning is free:** saving, checking and tidying up facts never calls OpenAI or Ollama. If something is unclear, the panel asks the user. Changing or merging a fact that the user typed needs their confirmation. Nothing is merged or removed without a click.
 - Passwords, payment details, identity numbers, signatures and consent are never saved.

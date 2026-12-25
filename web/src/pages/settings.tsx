@@ -24,6 +24,7 @@ export default function Settings() {
   const remove = useMutation({
     mutationFn: async () => {
       await deleteAccount()
+      await (await import('@/lib/profile')).forget(true)
       await auth.signOut({ scope: 'local' })
     },
     onSuccess: () => toast.success('Your account was deleted.'),
@@ -43,7 +44,7 @@ export default function Settings() {
         </Row>
         <Row
           title="Where your data goes"
-          text="We keep your login, and the company, job title, link, date and status of each application. Your resume, facts and answers are not stored on our server. When the extension fills in a form, that text passes through our server to OpenAI, which may keep it for up to 30 days to check for abuse."
+          text="We keep your login, and the company, job title, link, date and status of each application. Your resume, facts and answers are not stored on our server. When your resume is read or a form is filled in, that text passes through our server to OpenAI. OpenAI does not train on it unless we opt in, may keep it for up to 30 days to check for abuse, and may keep an encrypted form of your profile for up to 24 hours. Private facts are not sent to OpenAI."
         />
         <Row title="Delete account" text="Deletes your login and all applications for good. Files on your device stay.">
           <AlertDialog>
@@ -51,7 +52,7 @@ export default function Settings() {
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-                <AlertDialogDescription>All your applications will be gone for good. Export them first if you want a copy.</AlertDialogDescription>
+                <AlertDialogDescription>All your applications will be gone for good, and your profile is removed from this browser. Export them first if you want a copy. Files in your folder stay.</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Keep my account</AlertDialogCancel>
