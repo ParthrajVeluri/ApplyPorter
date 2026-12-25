@@ -34,7 +34,7 @@ class AppError(Exception):
 
 
 class LimitReached(AppError):
-    """The call could cost more than what is left for this form, so it was not made."""
+    """The call could cost more than what is left for this page, so it was not made."""
 
 
 # ---------- Settings ----------
@@ -43,9 +43,11 @@ OPENAI_MODEL = "gpt-6-luna"  # the cheapest one; used for everything, so it is n
 
 DEFAULTS = {
     "model": {"provider": "openai"},
-    "openai": {"reasoning": "none", "flex": "yes", "cache": "30m", "max_cents": "0.03",
+    "openai": {"reasoning": "none", "flex": "yes", "cache": "30m", "max_cents": "0.2",
+               "cents_per_page": "0.05", "cents_per_question": "0.002", "cents_per_draft": "0.02",
                "max_fact_tokens": "400", "price": "0.10, 0.125, 0.01, 0.50"},
     "ollama": {"model": "qwen3:4b-instruct-2507-q4_K_M"},
+    "server": {"hosts": "localhost, 127.0.0.1", "extensions": ""},
 }
 
 
@@ -86,7 +88,7 @@ def settings():
     if len(prices) != 4:
         raise AppError(f"{path.name}: price must be four numbers with commas between")
     found["openai"]["price"] = prices
-    for name in ("max_cents", "max_fact_tokens"):
+    for name in ("max_cents", "cents_per_page", "cents_per_question", "cents_per_draft", "max_fact_tokens"):
         try:
             found["openai"][name] = float(found["openai"][name])
         except ValueError:
@@ -111,17 +113,36 @@ class Spending:
     tokens_in: int = 0
     tokens_reused: int = 0  # the part of tokens_in that came from OpenAI's cache
     tokens_out: int = 0
-    limit: float | None = None  # dollars that may be spent, or None
+    limited: bool = False  # filling in a page is, reading a resume is not
+    # The rest is about the whole page, which can take more than one request.
+    before: float = 0.0  # dollars that the page cost in earlier requests
+    questions: int = 0  # factual questions that the model got
+    drafts: int = 0  # drafts that the model was asked for
+    pages: bool = False  # whether more pages of the application are likely to need the model
+
+    @property
+    def limit(self):
+        """The most that the page may cost, in dollars, or None. It grows with what the page
+        asks, up to max_cents."""
+        config = settings()["openai"]
+        if not self.limited or provider() != "openai" or not config["max_cents"]:
+            return None
+        return min(config["max_cents"], config["cents_per_page"] + config["cents_per_question"] *
+                   self.questions + config["cents_per_draft"] * self.drafts) / 100
+
+    @property
+    def left(self):
+        return None if self.limit is None else self.limit - self.before - self.dollars
 
 
 _spending = ContextVar("spending", default=None)
 
 
 @contextmanager
-def spending(limit=None):
+def spending(**page):
     """Add up what the calls inside the with block cost, and make none that could go over
-    the limit."""
-    total = Spending(limit=limit)
+    the limit of the page."""
+    total = Spending(**page)
     token = _spending.set(total)
     try:
         yield total
@@ -129,10 +150,24 @@ def spending(limit=None):
         _spending.reset(token)
 
 
-def form_limit():
-    """The most that filling in one form may cost, in dollars, or None."""
-    cents = settings()["openai"]["max_cents"]
-    return cents / 100 if provider() == "openai" and cents else None
+@contextmanager
+def asking(questions=0, drafts=0):
+    """Raise the limit of the page for what the model gets inside the with block. If the call
+    was not made, the limit goes back."""
+    total = _spending.get()
+    if total is None:
+        yield
+        return
+    total.questions += questions
+    total.drafts += drafts
+    calls = total.calls
+    try:
+        yield
+    except LimitReached:
+        if total.calls == calls:
+            total.questions -= questions
+            total.drafts -= drafts
+        raise
 
 
 _saved = {}  # hash of a shared part -> until when OpenAI has it ready for reuse
@@ -142,18 +177,16 @@ def prices(tier):
     return [p / 2 if tier == "flex" else p for p in settings()["openai"]["price"]]
 
 
-def cost_of(task, data, answer_type, output, shared=()):
-    """About what a call costs in dollars if it follows another with the same shared part."""
-    if provider() != "openai":
-        return 0
-    text, out, _ = estimate(task, data, answer_type, shared, follows=True)
-    return text + LIKELY * output * out
+def reuses():
+    """Whether OpenAI should keep the profile. That costs extra, so only if more pages follow."""
+    total = _spending.get()
+    return settings()["openai"]["cache"] != "off" and (total is None or total.pages)
 
 
 LIKELY = 0.3  # the part of the allowed output that is usually enough
 
 
-def estimate(task, data, answer_type, shared, follows=False):
+def estimate(task, data, answer_type, shared):
     """What a call costs in dollars: its text, each token of the answer; and a key for its
     shared part. Texts take about 4 bytes for each token, so 3.8 is on the safe side.
     """
@@ -163,8 +196,8 @@ def estimate(task, data, answer_type, shared, follows=False):
     start = "\n".join(shared) + ("" if task else schema)
     rest = task + data + (schema if task else "")
     key = hashlib.sha256(start.encode()).digest()
-    if config["cache"] != "off" and len(start) > 5000:  # shorter texts are not saved
-        full_start = reuse if follows or _saved.get(key, 0) > time.monotonic() else save
+    if reuses() and len(start) > 5000:  # shorter texts are not saved
+        full_start = reuse if _saved.get(key, 0) > time.monotonic() else save
     else:
         full_start = full
     text = (len(start.encode()) * full_start + len(rest.encode()) * full) / 3.8
@@ -188,7 +221,7 @@ def count(usage, price):
 
 # ---------- Asking the model ----------
 
-def chat(task, data, answer_type, output, *, shared=(), keep=0):
+def chat(task, data, answer_type, output, *, shared=()):
     """Return an answer shaped like the pydantic class answer_type.
 
     task     instructions for this kind of question; "" if they are the rules in shared
@@ -196,10 +229,9 @@ def chat(task, data, answer_type, output, *, shared=(), keep=0):
     output   the most tokens the answer may take
     shared   rules followed by profile texts, the same for many calls. They always come
              first and unchanged, so that the model can reuse what it already read.
-    keep     dollars that must be left for later calls, if there is a limit
     """
     call = (task, data, answer_type, output, shared)
-    reply = ask_openai(*call, keep) if provider() == "openai" else ask_ollama(*call)
+    reply = ask_openai(*call) if provider() == "openai" else ask_ollama(*call)
     try:
         return answer_type.model_validate_json(reply)
     except ValidationError:
@@ -216,7 +248,7 @@ def openai_client():
     return openai.OpenAI(api_key=key.strip(), max_retries=2 if slow else 1, timeout=300 if slow else 120)
 
 
-def openai_input(task, data, answer_type, shared, cache_time):
+def openai_input(task, data, answer_type, shared, save):
     """The messages of a request, with the reusable part first.
 
     The reply format counts as part of the prompt. It differs for each task, so it is
@@ -226,7 +258,7 @@ def openai_input(task, data, answer_type, shared, cache_time):
     if shared:
         rules, *profile = shared
         parts = [{"type": "input_text", "text": text} for text in profile]
-        if cache_time != "off":
+        if save:
             for part in parts:
                 part["prompt_cache_breakpoint"] = {"mode": "explicit"}
         messages += [{"role": "developer", "content": rules}, {"role": "user", "content": parts}]
@@ -238,7 +270,7 @@ def openai_input(task, data, answer_type, shared, cache_time):
     return [*messages, form, {"role": "developer", "content": task}, {"role": "user", "content": data}]
 
 
-def ask_openai(task, data, answer_type, output, shared, keep=0):
+def ask_openai(task, data, answer_type, output, shared):
     config = settings()["openai"]
     reasoning = config["reasoning"]
     cache_options = {"mode": "explicit"}  # save nothing except what is marked
@@ -247,15 +279,15 @@ def ask_openai(task, data, answer_type, output, shared, keep=0):
     output += REASONING_ROOM[reasoning]
     text_cost, out_price, key = estimate(task, data, answer_type, shared)
     total = _spending.get()
-    if total and total.limit is not None:  # allow only as much output as there is money for
-        allowed = int((total.limit - total.dollars - text_cost - keep) / out_price)
+    if total and total.left is not None:  # allow only as much output as there is money for
+        allowed = int((total.left - text_cost) / out_price)
         if allowed < max(LIKELY * output, 16):
-            raise LimitReached("This would cost more than your limit for one form (max_cents in "
+            raise LimitReached("This would cost more than the limit for this page (see max_cents in "
                                "applyporter.config).")
         output = min(output, allowed)
     try:
         response = openai_client().responses.create(
-            model=OPENAI_MODEL, input=openai_input(task, data, answer_type, shared, config["cache"]),
+            model=OPENAI_MODEL, input=openai_input(task, data, answer_type, shared, reuses()),
             reasoning={"effort": reasoning}, max_output_tokens=output,
             store=False, extra_body={"prompt_cache_options": cache_options},
             **({"service_tier": "flex"} if config["flex"] == "yes" else {}))
@@ -270,10 +302,10 @@ def ask_openai(task, data, answer_type, output, shared, keep=0):
         # It is paid for, so use what is complete. A text that was cut off is dropped.
         empty = dict.fromkeys(answer_type.model_fields, [])
         found = from_json(response.output_text or "{}", allow_partial=True)
-        return json.dumps(empty | found | {"cut_off": any(name not in found for name in empty if name != "cut_off")})
+        return json.dumps(empty | found | {"cut_off": any(name not in found for name in empty if name not in ("cut_off", "drafts", "names"))})
     if response.status != "completed":
         if total and total.limit is not None:  # the caller tries a smaller part, if there is money
-            raise LimitReached("The answer was longer than your limit for one form allows.")
+            raise LimitReached("The answer was longer than the limit for this page allows.")
         raise AppError("OpenAI's answer was cut off. Please try again.")
     parts = [part for item in response.output if item.type == "message" for part in item.content]
     if any(part.type == "refusal" for part in parts):

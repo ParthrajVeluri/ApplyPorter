@@ -122,6 +122,13 @@ def self_id_kind(text):
     return None if not kinds else kinds[0] if len(kinds) == 1 else "other"
 
 
+def self_id_by_options(options):
+    """The same for a question such as "Please check one of the boxes below"."""
+    kinds = {kind for option in options if (kind := self_id_kind(option))}
+    return kinds.pop() if len(kinds) == 1 and any(
+        phrase(o) in map(phrase, FORM_LABELS["options"]["decline"]) for o in options) else None
+
+
 def option_label(question, kind, option):
     """What an option says, if its wording is a common one."""
     known, text = FORM_LABELS["options"], phrase(option)
@@ -134,11 +141,30 @@ def option_label(question, kind, option):
     return next((label for label, texts in known.get(kind, {}).items() if text in map(phrase, texts)), None)
 
 
+def decline_option(field):
+    """The one option that says that the user does not want to answer, or None."""
+    if field.kind not in ("choice", "choices") or len(field.options) < 2:
+        return None
+    known = [phrase(text) for text in FORM_LABELS["options"]["decline"]]
+    found = [o for o in field.options if phrase(o) in known] or [
+        # "I decline to self-identify for this survey"
+        o for o in field.options if any(len(k.split()) >= 3 and k in phrase(o) for k in known)]
+    return found[0] if len(found) == 1 else None
+
+
+def has_own_answer(field, facts):
+    """Whether the user saved an answer that may be about this self-identification question."""
+    kinds = {f.kind or self_id_kind(f.topic) for f in facts if f.private and f.value.strip()} - {None}
+    known = known_labels(field)
+    kind = known[0] if known else self_id_kind(field.label) or self_id_by_options(field.options)
+    return kind in kinds or bool(kinds) and kind is None or same_question(field, facts) is not None
+
+
 def known_labels(field):
     """(kind, {option: label}) if this needs no model, or None."""
     if found := _labelled.get((field.label, *field.options)):
         return found
-    kind = self_id_kind(field.label)
+    kind = self_id_kind(field.label) or self_id_by_options(field.options)
     if kind in (None, "other") or not field.options:
         return None
     labels = {option: option_label(field.label, kind, option) for option in field.options}
@@ -341,7 +367,7 @@ def sort_question(label, options=(), category=None, long=False):
     Whatever says that a question is special counts, because a wrong "ordinary" is worse than
     a wrong "special". category is what was found out while filling, long is for large text fields."""
     declines = any(phrase(o) in map(phrase, FORM_LABELS["options"]["decline"]) for o in options)
-    kind = self_id_kind(label)
+    kind = self_id_kind(label) or self_id_by_options(options)
     if kind or category == "demographic":
         return "self_identification", kind or "other", False
     if declines:  # nearly always, but some forms offer it for other questions too

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dates</title>
+<!-- Every common way to ask for a date, for testing only. Labels end with the date that they should get. -->
+<style>body{font:15px sans-serif;max-width:700px;margin:20px auto 400px}.f{margin:12px 0}.cal{position:absolute;background:#fff;border:1px solid #888;padding:8px}.cal td{padding:4px 7px;cursor:pointer}.other{color:#aaa}[contenteditable]{padding:2px;outline:0}</style></head><body>
+<h1>Dates</h1>
+<div class="f"><label>Native date <input type="date" id="native"></label></div>
+<div class="f"><label>Native month <input type="month" id="nativemonth"></label></div>
+<div class="f"><label>American date <input id="us" placeholder="MM/DD/YYYY"></label></div>
+<div class="f"><label>British date <input id="gb" placeholder="dd/mm/yyyy"></label></div>
+<div class="f"><label>German date <input id="de" placeholder="TT.MM.JJJJ"></label></div>
+<div class="f"><label>French date <input id="fr" placeholder="jj/mm/aaaa"></label></div>
+<div class="f"><label>Standard date <input id="iso" placeholder="YYYY-MM-DD"></label></div>
+<div class="f"><label>Worded date <input id="words" placeholder="DD MMM YYYY"></label></div>
+<div class="f"><label>Short date <input id="short" placeholder="MM/YY"></label></div>
+<div class="f"><label>Compact date <input id="compact" placeholder="YYYYMMDD"></label></div>
+<div class="f"><label>Example date <input id="example" placeholder="e.g. 31.12.2024"></label></div>
+<div class="f"><label>Date in label (DD-MM-YYYY) <input id="inlabel"></label></div>
+<div class="f"><label for="described">Described date</label> <input id="described" aria-describedby="hint"><span id="hint">Use the format MM/YYYY</span></div>
+<div class="f"><label>Typed date <input id="typed" placeholder="MM/DD/YYYY"></label></div>
+<fieldset class="f"><legend>Split date</legend><input aria-label="Day" id="sd" size="2">/<input aria-label="Month" id="sm" size="2">/<input aria-label="Year" id="sy" size="4"></fieldset>
+<fieldset class="f"><legend>Dropdown date</legend><select id="dd"><option value="">Day</option></select><select id="dm"><option value="">Month</option></select><select id="dy"><option value="">Year</option></select></fieldset>
+<div class="f" role="group" aria-labelledby="segl"><span id="segl">Segment date</span> <span id="segments"></span></div>
+<div class="f"><label>Calendar date <input id="cal" class="datepicker" readonly></label></div>
+<div class="f"><span id="btnl">Button date</span> <button type="button" id="btn" aria-haspopup="dialog" aria-labelledby="btnl">Pick a date</button></div>
+<div class="f"><label>Unclear date <input id="unclear" class="date-picker-input"></label></div>
+<div class="f"><label>Date and time <input id="time" placeholder="MM/DD/YYYY hh:mm"></label></div>
+<div class="f"><label>Update comments <input id="nodate" placeholder="Mm, tell us more"></label></div>
+<script>
+const $ = (id) => document.getElementById(id), MONTHS = "January February March April May June July August September October November December".split(" ");
+$("dd").append(...Array.from({ length: 31 }, (_, i) => new Option(i + 1, i + 1)));
+$("dm").append(...MONTHS.map((m, i) => new Option(m, i)));
+$("dy").append(...Array.from({ length: 90 }, (_, i) => new Option(2040 - i, 2040 - i)));
+// Like react-aria and MUI: editable parts that take digits from beforeinput and arrows from the keyboard.
+const seg = { month: null, day: null, year: null };
+for (const [part, max] of [["month", 12], ["day", 31], ["year", 9999]]) {
+  const el = document.createElement("span"); el.contentEditable = "true"; el.setAttribute("role", "spinbutton"); el.setAttribute("aria-label", part + ", Segment date"); el.tabIndex = 0;
+  const mask = { month: "mm", day: "dd", year: "yyyy" }[part]; let typed = "";
+  const draw = () => { el.textContent = seg[part] ?? mask; if (seg[part]) el.setAttribute("aria-valuenow", seg[part]); else el.removeAttribute("aria-valuenow"); };
+  el.onfocus = () => { typed = ""; };
+  el.addEventListener("beforeinput", (e) => { e.preventDefault(); if (!/^\d$/.test(e.data)) return; typed = +(typed + e.data) > max ? e.data : typed + e.data; seg[part] = +typed || null; draw(); });
+  el.addEventListener("input", draw);
+  el.onkeydown = (e) => { if (e.key === "ArrowUp") { seg[part] = (seg[part] ?? (part === "year" ? 2025 : 0)) + 1; draw(); } if (e.key === "Backspace") { seg[part] = null; typed = ""; draw(); } };
+  $("segments").append(el, part === "year" ? "" : "/"); draw();
+}
+// Keeps only what is typed key by key.
+let keys = ""; $("typed").onkeydown = (e) => { if (e.key === "Backspace") keys = ""; else if (e.key.length === 1) keys += e.key; };
+$("typed").oninput = () => { $("typed").value = keys; };
+// A calendar to click in. The first and the last days belong to the months before and after.
+const chosen = {};
+function calendar(id, show) {
+  const el = $(id); let box = null, at = new Date(2026, 11, 1);
+  const draw = () => {
+    const first = new Date(at.getFullYear(), at.getMonth(), 1 - at.getDay());
+    box.innerHTML = `<div><button type="button" aria-label="Previous month">‹</button> <span>${MONTHS[at.getMonth()]} ${at.getFullYear()}</span> <button type="button" aria-label="Next month">›</button></div><table>${Array.from({ length: 6 }, (_, w) => `<tr>${Array.from({ length: 7 }, (_, d) => { const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + w * 7 + d); return `<td class="${day.getMonth() === at.getMonth() ? "" : "other-month"}" data-t="${day.getTime()}">${day.getDate()}</td>`; }).join("")}</tr>`).join("")}</table>`;
+    const [back, next] = box.querySelectorAll("button"); const go = (n) => () => { at = new Date(at.getFullYear(), at.getMonth() + n, 1); setTimeout(draw, 40); }; back.onclick = go(-1); next.onclick = go(1);
+    for (const td of box.querySelectorAll("td")) td.onclick = () => { const d = new Date(+td.dataset.t); chosen[id] = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; show(el, d); box.remove(); box = null; };
+  };
+  el.onclick = () => { if (box) return; box = document.createElement("div"); box.className = "cal"; box.setAttribute("role", "dialog"); el.parentElement.append(box); setTimeout(draw, 60); };
+}
+calendar("cal", (el, d) => { el.value = `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}, ${d.getFullYear()}`; });
+calendar("btn", (el, d) => { el.textContent = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; });
+window.found = () => ({ ...Object.fromEntries([...document.querySelectorAll("input, select")].map((e) => [e.id, e.value])), segments: Object.values(seg).join("/"), ...chosen });
+</script></body></html>

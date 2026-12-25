@@ -22,9 +22,7 @@ DRAFT = "I can work in Testland, where Example Ltd plans bus routes."
 def scripted_model(task, text, answer_type, *_, shared=(), **__):
     """Stands in for the model. The real checks and server still run."""
     if answer_type is ff.Drafts:
-        return ff.Drafts(drafts=[ff.Draft(id="1", text=DRAFT)])
-    if answer_type is ff.Review:
-        return ff.Review(verdicts=["F1"], names=["Example Ltd"])
+        return ff.Drafts(drafts=[ff.Draft(id="1", text=f"{DRAFT} [F1]")], names=["Example Ltd"])
     contact = {}
     for line in "\n".join(shared).splitlines():
         key, _, rest = line.partition(" ")
@@ -46,7 +44,8 @@ def scripted_model(task, text, answer_type, *_, shared=(), **__):
         "Gender": ("R1", "Other"),
         "I certify that everything here is true": ("F1", "I certify that everything here is true"),
     }
-    reply = ff.ModelAnswers(opinion=[], work_permission=[], demographic=[], consent=[], extra=[], answers=[])
+    reply = ff.AnswersAndDrafts(opinion=[], work_permission=[], demographic=[], consent=[], extra=[], answers=[],
+                                drafts=[], names=[])
     for item in map(json.loads, text.partition("FIELDS\n")[2].splitlines()):
         question, number = item["question"], item["id"]
         if question == "Preferred shift":
@@ -56,7 +55,8 @@ def scripted_model(task, text, answer_type, *_, shared=(), **__):
         elif question == "I certify that everything here is true":
             reply.consent.append(int(number))
         elif question == "Why do you want to work at Example Ltd?":
-            reply.opinion.append(f"{number}|{DRAFT}")
+            reply.opinion.append(int(number))
+            reply.drafts.append(ff.Draft(id=number, text=f"{DRAFT} [F1]"))
         line, *values = known.get(question, ("", ))
         reply.answers += [f"{number}|{line}|{value}" for value in values]
     return reply
@@ -76,10 +76,12 @@ def browser(monkeypatch, tmp_path, request):
     monkeypatch.setattr(ff, "chat", scripted_model)
     monkeypatch.setattr(fc, "chat", scripted_model)  # refuses, as learning asks no model
     backend = uvicorn.Server(uvicorn.Config(server.app, port=server.PORT, log_level="error"))
-    threading.Thread(target=backend.run, daemon=True).start()
+    running = threading.Thread(target=backend.run, daemon=True)
+    running.start()
     site = ThreadingHTTPServer(("localhost", 0), partial(Quiet, directory=ROOT / "tests"))
     threading.Thread(target=site.serve_forever, daemon=True).start()
     while not backend.started:
+        assert running.is_alive(), "The server did not start. Is its port in use?"
         time.sleep(0.05)
     # Playwright cannot click the toolbar icon, which gives access to the tab, so this copy
     # of the extension is allowed to use the test site from the start.
@@ -95,7 +97,8 @@ def browser(monkeypatch, tmp_path, request):
         context.site = f"http://localhost:{site.server_port}/form.html"
         yield context
         context.close()
-    backend.should_exit = True
+    backend.should_exit = backend.force_exit = True
+    running.join(timeout=20)  # the next test needs the port
     site.shutdown()
 
 
@@ -173,9 +176,9 @@ def test_fill(browser, resume, tmp_path):
     # The draft stays marked until the user edits it.
     assert value("#why") == DRAFT
     assert "solid" in page.evaluate("why.style.outline")
-    expect(panel.locator("#draft li")).to_have_count(1)
+    expect(panel.locator("#draft li[data-field]")).to_have_count(1)
     page.locator("#why").press_sequentially("!")
-    expect(panel.locator("#draft li")).to_have_count(0)
+    expect(panel.locator("#draft li[data-field]")).to_have_count(0)
     assert page.evaluate("why.style.outline") == ""
 
     # The user can still submit.

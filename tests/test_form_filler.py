@@ -1,4 +1,6 @@
 """The checks that decide whether a proposed answer is used, with a scripted model."""
+import json
+
 import pytest
 
 import form_filler as ff
@@ -26,7 +28,7 @@ def key_of(profile, value):
 
 
 def ask(monkeypatch, profile, kind="text", category="fact", lines=(), answer=(), options=(), **more):
-    kinds = {} if category == "fact" else {category: ["1"] if category == "opinion" else [1]}
+    kinds = {} if category == "fact" else {category: [1]}
     result = reply([f"1|{','.join(lines)}|{a}" for a in answer], **kinds)
     monkeypatch.setattr(ff, "chat", lambda *a, **k: result)
     field = ff.Field(id="x", label="Question", kind=kind, options=list(options), **more)
@@ -115,39 +117,47 @@ def test_opinions_and_free_text(monkeypatch, profile):
                options=["Yes", "No"]).status == "fill"
 
 
-def draft(monkeypatch, profile, *sentences, max_length=200):
-    """Each sentence is (text, verdict, cited lines, names)."""
-    def chat(task, text, answer_type, *_, **__):
-        if answer_type is ff.Drafts:
-            return ff.Drafts(drafts=[ff.Draft(id="1", text=" ".join(s[0] for s in sentences))])
-        return ff.Review(verdicts=[",".join(lines) if v == "supported" else v for _, v, lines, _ in sentences],
-                         names=[name for *_, names in sentences for name in names])
-    monkeypatch.setattr(ff, "chat", chat)
-    field = ff.Field(id="x", label="Why us?", kind="textarea", max_length=max_length)
-    return ff.draft_answers([field], profile, "Example Ltd plans bus routes.")[0]
+def draft(monkeypatch, profile, text, names=(), max_length=None, label="Why us?", posting="Example Ltd plans bus routes."):
+    reply = ff.Drafts(drafts=[ff.Draft(id="1", text=text)], names=list(names))
+    monkeypatch.setattr(ff, "chat", lambda *a, **k: reply)
+    field = ff.Field(id="x", label=label, kind="textarea", max_length=max_length)
+    return ff.draft_answers([field], profile, posting)[0]
 
 
-GOOD = ("I can work in Testland for Example Ltd.", "supported", ["F1"], ["Example Ltd", "work"])
+GOOD = "I can work in Testland."
 
 
 def test_draft_with_sources(monkeypatch, profile):
-    answer = draft(monkeypatch, profile, GOOD, ("Example Ltd plans routes.", "company", [], []))
-    assert (answer.status, answer.reason) == ("draft", "")
-    assert answer.values == ["I can work in Testland for Example Ltd. Example Ltd plans routes."]
-    assert answer.sources == ["Extra fact: Authorized to work in Testland: Yes"]
+    answer = draft(monkeypatch, profile, f"{GOOD} [F1] Example Ltd plans routes. [-]\n\nI speak Testish [F3].")
+    assert answer.status == "draft"
+    assert answer.values == [f"{GOOD} Example Ltd plans routes.\n\nI speak Testish."]
+    assert "".join(s.text for s in answer.sentences) == answer.values[0]
+    assert [s.sources for s in answer.sentences] == [
+        ["Extra fact: Authorized to work in Testland: Yes"], [], ["Extra fact: Languages I work in: Testish and Mocklandic"]]
+    assert not any(s.warning for s in answer.sentences)
 
 
-@pytest.mark.parametrize("bad", [
-    ("I raised sales by 987654 percent.", "supported", ["R1"], []),
-    ("I worked at Zorblatt.", "supported", ["R1"], ["Zorblatt"]),
-    ("I love buses.", "invented", [], []),
-    ("I love buses.", "supported", ["R9999"], []),
-    ("I can work " * 20 + "here.", "supported", ["F1"], []),
+@pytest.mark.parametrize("bad, words", [
+    ("I raised sales by 987654 percent. [R1]", "987654"),
+    ("I worked at Zorblatt. [R1]", "Zorblatt"),
+    ("I plan routes with the tool Busplan. [F1]", "in the job description, but not"),
+    ("I am passionate about buses. [-]", "feeling or motive"),
+    ("I have planned routes for years.", "No line"),
+    ("I have planned routes for years. [R9999]", "No line"),
 ])
-def test_bad_sentences_are_left_out(monkeypatch, profile, bad):
-    answer = draft(monkeypatch, profile, bad, GOOD)
-    assert answer.values == [GOOD[0]] and answer.reason
-    assert draft(monkeypatch, profile, bad).status == "blank"
+def test_doubtful_sentences_stay_and_are_marked(monkeypatch, profile, bad, words):
+    text = f"{GOOD} [F1] {bad} I speak Testish. [F3]" if "[" in bad else f"{GOOD} [F1] {bad}"
+    posting = "Bus planner\nExample Ltd plans bus routes.\nYou know Busplan."
+    answer = draft(monkeypatch, profile, text, posting=posting)
+    assert bad.partition(" [")[0] in answer.values[0]  # nothing is removed
+    warnings = [s.warning for s in answer.sentences]
+    assert words in warnings[1] and warnings[0] == "" and not any(warnings[2:])
+
+
+def test_a_draft_that_is_too_long_ends_after_a_sentence(monkeypatch, profile):
+    answer = draft(monkeypatch, profile, f"{GOOD} [F1] " + "I can work here. [F1] " * 20, max_length=60)
+    assert answer.values == [f"{GOOD} I can work here. I can work here."] and "60 characters" in answer.reason
+    assert draft(monkeypatch, profile, "I can work " * 20 + "here. [F1]", max_length=60).status == "blank"
 
 
 def test_names_may_have_a_short_ending():
@@ -155,14 +165,8 @@ def test_names_may_have_a_short_ending():
     assert ff.unknown_name("JavaScript", {"java"}) and ff.unknown_name("Zorblatt", {"llm"})
 
 
-def test_verdicts_must_match_the_sentences(monkeypatch, profile):
-    two = ("I can work in Testland. I love buses.", *GOOD[1:])
-    assert draft(monkeypatch, profile, two).status == "blank"
-
-
 def test_no_draft_without_anything_about_the_applicant(monkeypatch, profile):
-    assert draft(monkeypatch, profile).status == "blank"
-    assert draft(monkeypatch, profile, ("Example Ltd plans routes.", "company", [], [])).status == "blank"
+    assert draft(monkeypatch, profile, "").status == "blank"
 
 
 def test_each_question_gets_its_own_draft(monkeypatch, profile):
@@ -170,15 +174,40 @@ def test_each_question_gets_its_own_draft(monkeypatch, profile):
 
     def chat(task, text, answer_type, *_, **__):
         calls.append(answer_type)
-        if answer_type is ff.Drafts:
-            return ff.Drafts(drafts=[ff.Draft(id="2", text="I love buses."), ff.Draft(id="1", text=GOOD[0]),
-                                     ff.Draft(id="3", text="")])
-        return ff.Review(verdicts=["F1", "invented"], names=[])
+        return ff.Drafts(names=[], drafts=[ff.Draft(id="2", text="I love buses. [-]"), ff.Draft(id="1", text=f"{GOOD} [F1]"),
+                                           ff.Draft(id="3", text="")])
     monkeypatch.setattr(ff, "chat", chat)
     fields = [ff.Field(id=x, label=x, kind="textarea") for x in "abc"]
     answers = ff.draft_answers(fields, profile, "Example Ltd plans bus routes.")
-    assert [(a.id, a.status) for a in answers] == [("a", "draft"), ("b", "blank"), ("c", "blank")]
-    assert calls == [ff.Drafts, ff.Review]
+    assert [(a.id, a.status) for a in answers] == [("a", "draft"), ("b", "draft"), ("c", "blank")]
+    assert calls == [ff.Drafts]  # and no second request to check them
+
+
+def test_length_of_drafts():
+    def words(**more):
+        return ff.draft_length(ff.Field(id="x", label="Why?", **more))
+    assert (words(kind="textarea"), words(kind="text"), words(kind="textarea", max_length=400)) == (200, 40, 44)
+
+
+def test_the_job_page_is_shortened_to_what_matters():
+    page = "Driver\nExample Ltd\n" + "About our history. \n" * 400 + "What you will do\nDrive the blue bus.\n" + "More. \n" * 400
+    text = ff.job_text(page, 4000)
+    assert text.startswith("Driver\nExample Ltd") and "Drive the blue bus." in text and len(text) == 4000
+
+
+def test_reviewed_drafts_are_used_again(monkeypatch, resume, facts):
+    monkeypatch.setattr(ff, "chat", no_model)
+    profile = ff.Profile(resume=resume, facts=facts, drafts=[{"question": "What do you do well?", "text": "I listen."}])
+    field = ff.Field(id="x", label="What do you do well? *", kind="textarea")
+    answer = ff.answer_fields([field], profile)[0]
+    assert (answer.status, answer.values, answer.reused) == ("draft", ["I listen."], True)
+
+
+def test_only_general_drafts_are_kept(profile):
+    page = "Bus planner at Example Ltd"
+    assert ff.is_general("What do you do well?", "I can work in Testland. I listen.", profile, page)
+    assert not ff.is_general("What do you do well?", "I plan for people like Example does.", profile, page)
+    assert not ff.is_general("Why do you want to work here?", "I like it.", profile, page)
 
 
 def no_model(*_, **__):
@@ -223,43 +252,33 @@ def test_facts_and_drafts_in_one_call(monkeypatch, profile):
 
     def chat(task, text, answer_type, *_, **__):
         calls.append(answer_type)
-        if answer_type is ff.Review:
-            return ff.Review(verdicts=["F1", "invented"], names=[])
-        return reply(["2|F7|Two weeks"], opinion=[f"1|{GOOD[0]} I love buses.", "3|"])
+        return reply(["2|F7|Two weeks"], opinion=[1, 3], drafts=[
+            ff.Draft(id="1", text=f"{GOOD} [F1] I love buses. [-]"), ff.Draft(id="3", text="")])
     monkeypatch.setattr(ff, "chat", chat)
     monkeypatch.setattr(ff, "drafts_at_once", lambda: True)
-    fields = [ff.Field(id=i, label=i, kind=k) for i, k in (("why", "textarea"), ("notice", "text"), ("how", "textarea"))]
-    why, notice, how = ff.answer_fields(fields, profile, "Example Ltd")
-    assert (why.status, why.values) == ("draft", [GOOD[0]]) and why.reason
-    assert notice.values == ["Two weeks"] and how.status == "blank"
-    assert calls == [ff.ModelAnswers, ff.Review]
+    fields = [ff.Field(id=i, label=f"{i} is it?", kind=k) for i, k in (("why", "textarea"), ("pause", "text"), ("how", "textarea"))]
+    why, pause, how = ff.answer_fields(fields, profile, "Example Ltd")
+    assert (why.status, why.values) == ("draft", [f"{GOOD} I love buses."]) and why.sentences[1].warning
+    assert pause.values == ["Two weeks"] and how.status == "blank"
+    assert calls == [ff.AnswersAndDrafts]
 
 
 def test_the_cost_limit_drops_drafts_first_and_then_optional_fields(monkeypatch, profile):
     asked = []
 
     def chat(task, text, *_, **__):
-        questions = text.partition("FIELDS\n")[2].splitlines()
+        questions = [json.loads(line) for line in text.partition("FIELDS\n")[2].splitlines()]
         asked.append(len(questions))
-        if task == ff.ANSWER_AND_DRAFT or len(questions) > 2 or len(asked) > 3:
+        if any("length" in q for q in questions) or len(questions) > 2 or len(asked) > 6:
             raise ff.LimitReached("too dear")
         return reply(["1|F7|Two weeks", "2|F7|Two weeks"])
     monkeypatch.setattr(ff, "chat", chat)
     monkeypatch.setattr(ff, "drafts_at_once", lambda: True)
-    fields = [ff.Field(id=str(i), label="Q", kind="textarea", required=i > 1) for i in range(4)]
+    fields = [ff.Field(id=str(i), label="Q", kind="textarea" if i < 2 else "text", required=i in (1, 3, 4)) for i in range(6)]
     answers = ff.answer_fields(fields, profile)
-    assert [a.status for a in answers] == ["blank", "blank", "fill", "fill"]
-    assert answers[0].reason == ff.TOO_DEAR and asked[:3] == [4, 4, 2]
-
-
-def test_a_draft_that_cannot_be_checked_is_not_used(monkeypatch, profile):
-    def chat(task, text, answer_type, *_, **__):
-        if answer_type is ff.Review:
-            raise ff.LimitReached("too dear")
-        return ff.Drafts(drafts=[ff.Draft(id="1", text=GOOD[0])])
-    monkeypatch.setattr(ff, "chat", chat)
-    [answer] = ff.draft_answers([ff.Field(id="x", label="Why?", kind="textarea")], profile, "")
-    assert (answer.status, answer.reason) == ("blank", ff.TOO_DEAR)
+    assert [a.status for a in answers] == ["blank", "blank", "fill", "fill", "fill", "fill"]
+    assert [a.may_draft for a in answers] == [True, True, False, False, False, False]
+    assert asked[:4] == [6, 5, 4, 2]
 
 
 @pytest.mark.parametrize("option, status", [("0-1", "blank"), ("2 days", "blank"), ("Two weeks", "fill")])
@@ -289,7 +308,7 @@ def test_links_need_no_model(monkeypatch, resume):
 
 
 def test_answers_say_what_the_question_is_about(monkeypatch, profile):
-    kinds = {"opinion": ["1|"], "work_permission": ["2|Testland|none", "3|none|none"], "demographic": [4], "consent": [5]}
+    kinds = {"opinion": [1], "work_permission": ["2|Testland|none", "3|none|none"], "demographic": [4], "consent": [5]}
     fields = [ff.Field(id=str(i), label=f"Q{i}", kind="text") for i in range(1, 7)]
     monkeypatch.setattr(ff, "chat", lambda *a, **k: reply(["6|F7|Two weeks"], **kinds))
     answers = ff.answer_fields(fields, profile)
@@ -305,3 +324,20 @@ def test_answers_name_the_facts_they_used(monkeypatch, resume, facts):
     answer = ask(monkeypatch, profile, lines=["F2"], answer=["2031"])
     assert (answer.used, answer.fact) == (["Earliest start date"], None)
     assert ask(monkeypatch, profile, lines=["F7"], answer=["Two weeks"]).fact == "Notice period"
+
+
+def test_a_fact_about_one_country_does_not_answer_for_another():
+    """Also when the model does not notice it, as happened with a question about citizenship."""
+    lines = {"F1": ("Authorized to work in Canada", "Yes"), "R1": ("skills", "Python, SQL, C++"), "F2": ("Languages", "French, English")}
+
+    def check(label, line, *values, kind="choice", options=("Yes", "No")):
+        field = ff.Field(id="1", label=label, kind=kind, options=list(options))
+        return ff.check_answer(field, "fact", [line], list(values), lines).values
+    assert check("Are you a Singapore citizen?", "F1", "No") == []
+    assert check("Can you work in the US?", "F1", "Yes") == []
+    assert check("Can you work in Canada?", "F1", "Yes") == ["Yes"]
+    # Of several answers, only those that a cited line names.
+    languages = dict(kind="choices", options=["English (ENG)", "French (FRA)", "German (DEU)"])
+    assert check("Languages", "R1", "English (ENG)", **languages) == []
+    assert check("Languages", "F2", "English (ENG)", "German (DEU)", **languages) == ["English (ENG)"]
+    assert check("Skills", "R1", "C++", "Java", kind="choices", options=["C++", "Java"]) == ["C++"]

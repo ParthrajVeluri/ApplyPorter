@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Clerk - Example Ltd</title>
+<!-- Forms where the fields for a job or a school appear only after a click on a button.
+?style=inline  the fields appear on the page     ?style=save    each entry must be saved, then becomes a line of text
+?style=dialog  the fields are in a window        ?style=open    the first entry is open already
+?style=flat    no box around each part of the form
+?style=filled  the site has filled in an entry itself -->
+<style>body{font:15px sans-serif;max-width:640px;margin:20px auto}section{border:1px solid #ccc;margin:14px 0;padding:10px}label{display:block;margin:8px 0}dialog{width:420px}.card{background:#eee;padding:6px;margin:6px 0}</style></head>
+<body><h1>Clerk at Example Ltd</h1>
+<form id="form" onsubmit="event.preventDefault(); submissions++">
+  <label>Full name <input id="name"></label>
+  <section id="jobs"><h2>Employment history</h2><div class="list"></div></section>
+  <section id="schools"><h2>Education</h2><div class="list"></div></section>
+  <section id="pets"><h2>Pets</h2><div class="list"></div></section>
+  <button type="button" id="cart">Add to favourites</button>
+  <label>What is your lucky number? <input id="lucky"></label>
+  <button>Submit application</button>
+</form>
+<script>
+window.submissions = 0; window.favourites = 0; cart.onclick = () => favourites++;
+const style = new URLSearchParams(location.search).get("style") || "inline";
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const select = (label, cls, options) => `<label>${label}<select class="${cls}"><option value="">-</option>${options.map((o) => `<option>${o}</option>`).join("")}</select></label>`;
+const years = Array.from({ length: 40 }, (_, i) => 1995 + i);
+const when = (name, cls) => `<fieldset><legend>${name}</legend>${select("Month", cls + "-month", MONTHS)}${select("Year", cls + "-year", years)}</fieldset>`;
+const KINDS = {
+  jobs: { button: "+ Add employment", html: `<label>Employer * <input class="company" required></label><label>Position <input class="title"></label>${when("Start date", "start")}${when("End date", "end")}
+    <label><input type="checkbox" class="now"> I currently work here</label><label>Responsibilities <textarea class="text" maxlength="300"></textarea></label>` },
+  schools: { button: "+ Add education", html: `<label>Institution * <input class="school" required></label><label>Qualification <input class="other"></label><label>Field of study <input class="field"></label><label>Start year <input class="start-year"></label><label>Graduation year <input class="end-year"></label>` },
+  pets: { button: "+ Add pet", html: `<label>Name <input class="pet"></label>` },
+};
+window.entries = { jobs: [], schools: [], pets: [] };
+const read = (box) => Object.fromEntries([...box.querySelectorAll("[class]")].filter((e) => e.matches("input,select,textarea")).map((e) => [e.className, e.type === "checkbox" ? e.checked : e.value]));
+if (style === "flat") for (const s of document.querySelectorAll("section")) { // the same without boxes
+  const { id } = s, list = s.querySelector(".list"); list.id = id; list.innerHTML = '<div class="list"></div>'; s.removeAttribute("id"); s.replaceWith(...s.childNodes); }
+for (const [id, { button, html }] of Object.entries(KINDS)) {
+  const box = document.getElementById(id), list = box.querySelector(".list");
+  const add = Object.assign(document.createElement("button"), { type: "button", textContent: button });
+  if (style === "flat") box.after(add); else box.append(add);
+  const inline = () => { const row = document.createElement("div"); row.className = "row"; row.innerHTML = html + '<button type="button" class="gone">Remove</button>';
+    row.querySelector(".gone").onclick = () => row.remove(); list.append(row); return row; };
+  const card = (values) => { entries[id].push(values); const c = document.createElement("div"); c.className = "card"; c.innerHTML = `<span></span> <button type="button">Edit</button> <button type="button">Delete</button>`;
+    c.firstChild.textContent = Object.values(values).join(", "); list.append(c); };
+  add.onclick = () => setTimeout(() => {
+    if (style === "save") {
+      add.hidden = true; const row = inline(); row.insertAdjacentHTML("beforeend", '<button type="button" class="save">Save</button>');
+      row.querySelector(".save").onclick = () => { if ([...row.querySelectorAll("[required]")].some((e) => !e.value)) return; const values = read(row); row.remove(); add.hidden = false; card(values); };
+    } else if (style === "dialog") {
+      const d = document.createElement("dialog"); d.setAttribute("role", "dialog"); d.innerHTML = `<h3>${button.slice(2)}</h3>${html}<button type="button" class="cancel">Cancel</button><button type="button" class="save">Save</button>`;
+      document.body.append(d); d.showModal(); d.querySelector(".cancel").onclick = () => d.remove();
+      d.querySelector(".save").onclick = () => { if ([...d.querySelectorAll("[required]")].some((e) => !e.value)) return; const values = read(d); d.remove(); card(values); };
+    } else inline();
+  }, 150);
+  if (style === "open") inline();
+  if (style === "filled" && id === "jobs") inline().querySelector(".company").value = "Filled in by the site";
+}
+window.result = (id) => entries[id].length ? entries[id] : [...document.querySelectorAll(`#${id} .row`)].map(read);
+</script></body></html>
