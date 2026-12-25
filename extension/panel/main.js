@@ -7,7 +7,9 @@
 //   learning.js   learns from the user       fact-list.js the list of facts
 //   storage.js    files and settings         costs.js     counts what a page has used
 //   server.js     sends requests             dom.js       small helpers
+//   account.js    the login                  submitted.js adds the job to the list of applications
 import { SERVER } from "../config.js";
+import { logInWithGoogle, logOut, setUpLogin, setUpLoginForm } from "./account.js";
 import { $, guard, openTab, say, setUpTabs } from "./dom.js";
 import { draftEdited, draftReviewed } from "./drafts.js";
 import { addFact, followFacts, tidyUp } from "./fact-list.js";
@@ -19,6 +21,7 @@ import { chooseResume, importFacts, importResume, load, pickFolder, readResume, 
 import { dropItem } from "./results.js";
 import { inDevMode, serverInfo } from "./server.js";
 import { download, profile } from "./storage.js";
+import { addJob, checkJob } from "./submitted.js";
 
 // ---------- Buttons ----------
 
@@ -27,8 +30,12 @@ const CLICKS = {
   "pick-folder": pickFolder, "reconnect": reconnect, "read-again": readResume, "add-fact": addFact, "tidy-start": tidyUp,
   "learn-again": () => learnFrom([]), "export-resume": () => download("resume.json", profile.resume),
   "export-facts": () => download("facts.json", profile.facts),
+  "google": logInWithGoogle, "log-out": logOut, "submitted-start": checkJob,
 };
 for (const [id, action] of Object.entries(CLICKS)) $(id).onclick = guard(() => action());
+
+$("submitted-form").onsubmit = (event) => { event.preventDefault(); guard(addJob)(); };
+setUpLoginForm();
 
 const FILES = { "resume-file": chooseResume, "import-resume": importResume, "import-facts": importFacts };
 for (const [id, action] of Object.entries(FILES)) {
@@ -94,7 +101,7 @@ chrome.storage.local.get({ learn: true, decline: true }).then(({ learn, decline 
   $("learn").checked = learn;
   $("decline").checked = decline;
 });
-serverInfo().then(showServer, (err) => say(err.message));
+serverInfo().then(async (info) => { showServer(info); await setUpLogin(info.login); }).catch((err) => say(err.message));
 guard(async () => {
   await Promise.all([showPageTitle(), showJob()]);
   await load();

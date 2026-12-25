@@ -8,7 +8,7 @@ const JOB = `job ${tabId}`;
 // The job description that the user saved for this tab.
 export async function savedJob() {
   const { [JOB]: job } = await chrome.storage.session.get(JOB);
-  return job; // { title, text } or undefined
+  return job; // { title, text, about (company and title, if the page says so) } or undefined
 }
 
 // Shows whether a description is saved.
@@ -27,7 +27,7 @@ export async function readJob() {
   await page(0, "ready", false);
   const text = await page(0, "posting");
   if (text.length < 200) throw new Error("There is no job description on this page.");
-  await chrome.storage.session.set({ [JOB]: { title: text.split("\n")[0].slice(0, 120), text } });
+  await chrome.storage.session.set({ [JOB]: { title: text.split("\n")[0].slice(0, 120), text, about: await page(0, "job") } });
   await showJob();
 }
 

@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    --color-link: var(--link);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* The same colours as the extension's panel.css. light-dark() follows the device's setting. */
+:root {
+    color-scheme: light dark;
+    --background: light-dark(#fff, #0f0f10);
+    --foreground: light-dark(#111113, #f4f4f5);
+    --card: light-dark(#f6f6f7, #19191b);
+    --card-foreground: var(--foreground);
+    --popover: light-dark(#fff, #19191b);
+    --popover-foreground: var(--foreground);
+    --primary: var(--foreground);
+    --primary-foreground: var(--background);
+    --secondary: light-dark(#f1f1f3, #232326);
+    --secondary-foreground: var(--foreground);
+    --muted: light-dark(#f4f4f5, #202023);
+    --muted-foreground: light-dark(#66666d, #a0a0a7);
+    --accent: var(--muted);
+    --accent-foreground: var(--foreground);
+    --destructive: light-dark(#c0271b, #ff8a7d);
+    --border: light-dark(#e7e7ea, #2a2a2e);
+    --input: light-dark(#c9c9cf, #4a4a51);
+    --ring: light-dark(#2450f5, #86a2ff);
+    --link: light-dark(#2450f5, #86a2ff);
+    --radius: 0.625rem;
+
+    --applied: light-dark(#2450f5, #86a2ff);
+    --interviewing: light-dark(#a15c00, #f5b454);
+    --offer: light-dark(#137a45, #5fd198);
+    --rejected: light-dark(#b3382c, #f28b80);
+    --withdrawn: light-dark(#66666d, #a0a0a7);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+  body {
+    @apply antialiased;
+    letter-spacing: -0.005em;
+    }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

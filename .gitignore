@@ -1,6 +1,7 @@
 # Secrets & environment variables
 .env
 .env.*
+!.env.example
 
 # Python virtual environments & cache
 .venv/
@@ -25,7 +26,7 @@ tests/resumes/scanned.pdf
 facts.backup.json
 facts.damaged-*.json
 
-# Language model, fetched by backend/similar.py
+# Language model, fetched by backend/language/similar.py
 models/
 
 # Saved copies of real application pages

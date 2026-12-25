@@ -21,13 +21,15 @@ DEFAULTS = {
                "cents_per_page": "0.05", "cents_per_question": "0.002", "cents_per_draft": "0.02",
                "max_fact_tokens": "400", "price": "0.10, 0.125, 0.01, 0.50"},
     "ollama": {"model": "qwen3:4b-instruct-2507-q4_K_M"},
-    "server": {"hosts": "localhost, 127.0.0.1", "extensions": ""},
+    "server": {"hosts": "localhost, 127.0.0.1", "extensions": "", "portal": "http://localhost:5173",
+               "login": "yes"},
 }
 CHOICES = {
     ("app", "mode"): ("dev", "prod"),
     ("model", "provider"): ("openai", "ollama"),
     ("openai", "flex"): ("yes", "no"),
     ("openai", "cache"): ("30m", "12h", "off"),
+    ("server", "login"): ("yes", "no"),
     ("openai", "reasoning"): ("none", "low", "medium", "high"),
 }
 NUMBERS = ("max_cents", "cents_per_page", "cents_per_question", "cents_per_draft", "max_fact_tokens")
@@ -39,12 +41,14 @@ class AppError(Exception):
 
     message  what the user reads
     detail   what a developer needs to fix it, shown instead in dev mode
+    status   the number that the server replies with
     """
 
-    def __init__(self, message, detail=None):
-        """Keep both texts. str(error) gives the one for developers."""
+    def __init__(self, message, detail=None, status=422):
+        """Keep all three. str(error) gives the one for developers."""
         super().__init__(detail or message)
         self.message = message
+        self.status = status
 
 
 @cache
@@ -60,6 +64,8 @@ def settings():
     for (section, name), allowed in CHOICES.items():
         if found[section][name] not in allowed:
             raise wrong(path, f"{name} must be {' or '.join(allowed)}, not '{found[section][name]}'")
+    if found["server"]["login"] == "no" and found["app"]["mode"] != "dev":
+        raise wrong(path, "login = no is only allowed in dev mode, or anyone could use the OpenAI key")
     for name in NUMBERS:
         try:
             found["openai"][name] = float(found["openai"][name])

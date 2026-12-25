@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 import server
 from backend import settings
+from backend.accounts import login
 from backend.ai import costs, model
 from backend.ai.costs import LimitReached, asking, estimate, spending
 from backend.ai.replies import Draft, Drafts, ModelAnswers, SelfIdQuestions
@@ -28,6 +29,10 @@ DEV = "[app]\nmode = dev\n"
 @pytest.fixture
 def config(monkeypatch, tmp_path):
     client = model.openai_client  # tests may replace it
+    # These tests are not about the login; test_login.py is.
+    monkeypatch.setitem(server.app.dependency_overrides, login.may_use_ai, lambda: None)
+    monkeypatch.setenv("SUPABASE_URL", "http://supabase.example")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "public-key")
 
     def write(text):
         path = tmp_path / "test.config"

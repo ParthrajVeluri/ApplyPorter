@@ -1,0 +1,57 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Supabase on this computer: login, the database, and a test inbox. Only what differs from the
+  // defaults is here. docs/portal.md explains it.
+  "project_id": "applyporter",
+
+  "api": {
+    "port": 54321,
+    "schemas": ["public"],
+    // Nothing can be reached unless a migration says so.
+    "auto_expose_new_tables": false
+  },
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": false } },
+  // Emails are not sent. Read them at http://localhost:54324
+  "local_smtp": { "enabled": true, "port": 54324 },
+
+  // Not used, and they need much memory.
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+
+  "auth": {
+    "site_url": "http://localhost:5173",
+    // The portal, and the extension's own address for the login with Google.
+    "additional_redirect_urls": ["http://localhost:5173/**", "https://gmoaihgocnjhjfkmnlhehogfiinihlla.chromiumapp.org/"],
+    "minimum_password_length": 8,
+    "rate_limit": {
+      // High, because the tests create many accounts. On a real server, set all three to 30.
+      "email_sent": 1000, // per hour, for everyone
+      "sign_in_sign_ups": 300, // per five minutes and network address
+      "token_verifications": 300
+    },
+    "email": {
+      "enable_confirmations": true,
+      "max_frequency": "5s",
+      "otp_expiry": 3600,
+      "template": {
+        "confirmation": { "subject": "Confirm your email for ApplyPorter", "content_path": "./supabase/templates/confirm.html" },
+        "recovery": { "subject": "Choose a new ApplyPorter password", "content_path": "./supabase/templates/reset.html" }
+      }
+    },
+    // Login by phone is off. This setting is still needed: without it, the reply to a sign-up says
+    // whether an email address has an account already.
+    "sms": { "enabled": false, "enable_confirmations": true },
+    "external": {
+      // To switch it on: fill in both names in .env, change "enabled" to true, and restart Supabase.
+      "google": {
+        "enabled": false,
+        "client_id": "env(GOOGLE_CLIENT_ID)",
+        "secret": "env(GOOGLE_CLIENT_SECRET)",
+        "skip_nonce_check": false
+      }
+    }
+  }
+}

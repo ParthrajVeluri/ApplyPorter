@@ -7,6 +7,8 @@ Use `mode = dev` in `applyporter.config` first, and restart the server. Error me
 | What you see | What to do |
 |---|---|
 | "The ApplyPorter server is not running" or "cannot be reached" | Start it: `.venv/bin/python server.py` |
+| "ApplyPorter is not available" or "Supabase cannot be reached" when you log in | Start it: `npm --prefix web run supabase`. Check `SUPABASE_URL` and the key in `.env` |
+| No email comes | On your own computer, emails go to <http://localhost:54324/> |
 | "ApplyPorter has no access to this page" | Click its icon in the toolbar while the job page is open |
 | "Allow access to the form from ..." | The form comes from another site. Click the button to allow it |
 | "No form fields found on this page" | Wait until the page has loaded, or open the page with the form itself |

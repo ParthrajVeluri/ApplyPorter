@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The server of the ApplyPorter browser extension: this file has only its web addresses.
+"""The server of the ApplyPorter extension and portal: this file has the addresses that fill in
+forms. Those for the list of applications are in backend/tracking/applications.py.
 
     .venv/bin/python server.py
 
@@ -19,10 +20,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from backend.accounts.login import login_details, may_use_ai
 from backend.ai.costs import spending
 from backend.ai.model import on_gpu
 from backend.drafting.drafts import draft_answers, is_general
@@ -33,11 +35,13 @@ from backend.language import similar
 from backend.profile.learning import Observation, classify, learn, tidy
 from backend.profile.resume_reader import ask_model, check, read_text
 from backend.settings import ROOT, UNAVAILABLE, AppError, in_dev_mode, model_name, provider, settings
+from backend.tracking import applications
 
 PORT = 8000
 
 app = FastAPI(title="ApplyPorter", docs_url=None, redoc_url=None, openapi_url=None)
 log = logging.getLogger("uvicorn.error")
+app.include_router(applications.router)
 one_at_a_time = threading.Lock()  # a small graphics card cannot run two model calls at once
 
 
@@ -111,19 +115,21 @@ class ClassifyRequest(BaseModel):
 # ---------- Who may use the server, and what goes wrong ----------
 
 @app.middleware("http")
-async def only_the_extension(request, call_next):
-    """Keep websites the user visits from using this server. In dev mode, also show test pages."""
+async def only_our_apps(request, call_next):
+    """Keep websites the user visits from using this server: only the extension and the portal may. In dev mode, also show test pages."""
     if in_dev_mode():
         from dev import pages  # not needed on a real server
         if found := pages.respond(request.method, request.headers.get("host", ""), str(request.url.path),
                                   request.url.query):
             return found
     host = request.headers.get("host", "").rsplit(":", 1)[0]
-    scheme, _, extension = request.headers.get("origin", "").partition("://")
+    origin = request.headers.get("origin", "")
+    scheme, _, extension = origin.partition("://")
     allowed = settings()["server"]["extensions"]
     from_extension = scheme == "chrome-extension" and (not allowed or extension in allowed)
-    if host not in settings()["server"]["hosts"] or (request.method != "GET" and not from_extension):
-        return JSONResponse({"error": "only the ApplyPorter extension may use this"}, 403)
+    ours = from_extension or origin == settings()["server"]["portal"].rstrip("/")
+    if host not in settings()["server"]["hosts"] or (request.method != "GET" and not ours):
+        return JSONResponse({"error": "only ApplyPorter's own extension and portal may use this"}, 403)
     try:
         return await call_next(request)
     except Exception as err:
@@ -143,9 +149,9 @@ def note_problem(err):
 async def show_error(request, err):
     """Tell the user what is wrong. Only developers see the technical details."""
     if in_dev_mode():
-        return JSONResponse({"error": str(err)}, 422)
+        return JSONResponse({"error": str(err)}, err.status)
     note_problem(err)
-    return JSONResponse({"error": err.message}, 422)
+    return JSONResponse({"error": err.message}, err.status)
 
 
 @contextmanager
@@ -168,18 +174,22 @@ def used(spent):
 
 # ---------- The web addresses ----------
 
+LOGIN = [Depends(may_use_ai)]  # filling in forms costs money, so it needs a login
+
+
 @app.get("/health")
 def health():
     """Whether the server runs, in which mode, and who gets the user's text."""
     local = provider() == "ollama"
     details = {"models": [model_name()], "on_gpu": on_gpu()} if in_dev_mode() else {}
     return {"app": "ApplyPorter", "mode": settings()["app"]["mode"], "provider": provider(),
+            "login": login_details(),
             "cached": not local and settings()["openai"]["cache"] != "off",
             # A small local model does better with a few questions at a time.
             "questions": 6 if local else QUESTIONS, "drafts": 1 if local else 10, **details}
 
 
-@app.post("/resume")
+@app.post("/resume", dependencies=LOGIN)
 def resume(file: ResumeFile):
     """Turn a resume into JSON, and list what may be wrong or missing in it."""
     try:
@@ -197,7 +207,7 @@ def resume(file: ResumeFile):
     return {"resume": result, "invented": invented, "missing": missing, **used(spent)}
 
 
-@app.post("/answers")
+@app.post("/answers", dependencies=LOGIN)
 def answers(request: AnswersRequest):
     """Answer the fields of a form, with drafts for the open questions if there is money left."""
     with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
@@ -205,7 +215,7 @@ def answers(request: AnswersRequest):
     return {"answers": found, "numbers": new, **used(spent)}
 
 
-@app.post("/draft")
+@app.post("/draft", dependencies=LOGIN)
 def draft(request: AnswersRequest):
     """Write the drafts that did not come with the answers."""
     with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
@@ -215,7 +225,7 @@ def draft(request: AnswersRequest):
 
 # The others need neither OpenAI nor Ollama, so they cost nothing.
 
-@app.post("/sections")
+@app.post("/sections", dependencies=LOGIN)
 def sections(request: SectionsRequest):
     """How many blocks to add to each section: one for each entry of the resume."""
     kinds = [section_kind(s.label) or section_kind(s.button) for s in request.sections]
@@ -225,26 +235,26 @@ def sections(request: SectionsRequest):
                          for s, kind in zip(request.sections, kinds) if kind and kinds.count(kind) == 1]}
 
 
-@app.post("/general")
+@app.post("/general", dependencies=LOGIN)
 def general(request: KeepRequest):
     """Whether a reviewed draft can be used again in another application."""
     return {"general": is_general(request.question, request.text, request.profile, request.posting)}
 
 
-@app.post("/learn")
+@app.post("/learn", dependencies=LOGIN)
 def learn_answers(request: LearnRequest):
     """Propose changes to the user's facts. The extension saves them on the device."""
     with similar.remembering(request.numbers) as new:
         return {"changes": learn(request.observations, request.facts), "numbers": new}
 
 
-@app.post("/classify")
+@app.post("/classify", dependencies=LOGIN)
 def classify_topics(request: ClassifyRequest):
     """Say which topics are private, or about the user as a person."""
     return {"topics": classify(request.topics)}
 
 
-@app.post("/tidy")
+@app.post("/tidy", dependencies=LOGIN)
 def tidy_facts(request: TidyRequest):
     """Find facts that may be merged or removed. The user decides."""
     with similar.remembering(request.numbers) as new:

@@ -4,11 +4,12 @@ ApplyPorter fills in job applications. You give it your resume once. On a compan
 click **Fill this form** in the Chrome side panel; it fills in what it knows, drafts answers to open
 questions, and says what it left for you. You check everything and submit it yourself. It never submits.
 
-It is a prototype that runs on your own computer: a small Python server, and a Chrome extension.
+It is a prototype that runs on your own computer: a small Python server, a Chrome extension, and a portal where you
+see every application and its status.
 
 ## Set it up
 
-You need Python 3.12 or newer, Chrome 123 or newer, and an [OpenAI key](https://platform.openai.com/api-keys).
+You need Python 3.12 or newer, Node.js 20.19 or newer, Docker, Chrome 123 or newer, and an [OpenAI key](https://platform.openai.com/api-keys).
 The commands are for Linux and WSL.
 
 1. Install the libraries, and the tools that read resume files:
@@ -22,21 +23,28 @@ The commands are for Linux and WSL.
    ```sh
    .venv/bin/python -m backend.language.similar
    ```
-3. Create a file `.env` in this folder with your key. It stays on the server and is not in git.
+3. Get the portal's libraries, and start Supabase, which has the logins and the database. The first time takes a few
+   minutes.
+   ```sh
+   npm --prefix web install
+   npm --prefix web run supabase
    ```
-   OPENAI_API_KEY=your-key
-   ```
-4. Start the server. Leave it running.
+4. Copy `.env.example` to `.env`, and fill in your OpenAI key and the `PUBLISHABLE_KEY` that the last command showed.
+   The file stays on this computer and is not in git.
+5. Start the server and the portal, each in its own terminal. Leave them running.
    ```sh
    .venv/bin/python server.py
+   npm --prefix web run dev
    ```
-5. In Chrome, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and choose
+6. Open <http://localhost:5173/> and create an account. The email to confirm it is in the test inbox,
+   <http://localhost:54324/>. Nothing is really sent.
+7. In Chrome, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and choose
    the folder `extension`.
 
 ## Fill in your first form
 
 1. Open <http://localhost:8000/>. It lists test pages that send nothing anywhere. Choose `form.html`.
-2. Click the ApplyPorter icon in the toolbar. Under **Profile**, choose your resume, and a folder in which
+2. Click the ApplyPorter icon in the toolbar and log in. Under **Profile**, choose your resume, and a folder in which
    your profile is saved.
 3. Under **Fill**, click **Fill this form**.
 4. Check the page. Drafts have a blue outline until you review them. An orange outline means that a sentence
@@ -46,7 +54,8 @@ The commands are for Linux and WSL.
 
 | To do this | Do that |
 |---|---|
-| Start the server | `.venv/bin/python server.py` |
+| Start everything | `npm --prefix web run supabase`, `.venv/bin/python server.py`, `npm --prefix web run dev` |
+| Stop Supabase | `npm --prefix web run supabase:stop`. The data stays |
 | See the effect of a changed Python file or setting | Restart the server |
 | See the effect of a changed extension file | Click the reload arrow at `chrome://extensions`, then open the panel again |
 | Hide costs and technical details | `mode = prod` in [applyporter.config](applyporter.config), see [settings](docs/settings.md) |
@@ -61,6 +70,8 @@ applyporter.config    all settings, including dev or prod mode
 backend/              decides every answer, with one folder for each subject
 extension/panel/      the side panel: start with main.js
 extension/page/       reads and fills in the job page
+web/                  the portal: start with src/main.tsx
+supabase/             the database, its access rules, and the settings of the login
 dev/                  test pages, and a tool that copies real pages
 tests/                the automated tests: unit/ is fast, browser/ uses the real extension
 docs/                 the guides below
@@ -74,6 +85,7 @@ logo/                 the logos
 | [How it works](docs/how-it-works.md) | Follow one click from start to end. Best to read first |
 | [Backend](docs/backend.md) | Find the Python file for a change |
 | [Extension](docs/extension.md) | Find the script for a change, and see how pages are read and filled in |
+| [Portal](docs/portal.md) | Change the portal, the login or the database, or switch on Google |
 | [Server addresses](docs/api.md) | Know what the extension and the server send each other |
 | [Settings](docs/settings.md) | Change a setting, or compare dev and prod mode |
 | [Data and privacy](docs/data-and-privacy.md) | Know what is stored where, and what goes to OpenAI |
@@ -83,5 +95,5 @@ logo/                 the logos
 
 The rules for working on this project are in [CLAUDE.md](CLAUDE.md).
 
-**Not online yet.** Login and limits for each user come first. Without them, anyone could use the OpenAI key
-through the server.
+**Not online yet.** There is a login, but limits for each user come first. Without them, one user could use up the
+OpenAI credit.

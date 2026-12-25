@@ -25,6 +25,8 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 | [fact-list.js](../extension/panel/fact-list.js) | The list of facts, the "Private" boxes, and tidying up |
 | [learning.js](../extension/panel/learning.js) | Saves what the user filled in, and asks when it is unclear |
 | [job.js](../extension/panel/job.js) | The job's name, and a description from another page |
+| [account.js](../extension/panel/account.js) | The login of the panel |
+| [submitted.js](../extension/panel/submitted.js) | "I submitted this": adds the job to the list of applications, only after that click |
 | [storage.js](../extension/panel/storage.js) | The profile in memory, and files in the folder |
 | [costs.js](../extension/panel/costs.js) | Counts what a page has used. Shows costs in dev mode |
 | [server.js](../extension/panel/server.js) | Sends requests to the server |
@@ -81,6 +83,12 @@ The server gives `2027-02-01`, `2027-02` or `2027`. `dates.js` finds out what th
 
 `findSections()` looks for "Add" buttons and the heading above each. The server says how many blocks each needs.
 Nothing is added to a section that has entries already. A block that needs saving is saved before the next one.
+
+**The login library** is in `extension/vendor/`, a copy of `@supabase/auth-js`. Update it with
+`npm --prefix web run extension`.
+
+**The id of the extension** is `gmoaihgocnjhjfkmnlhehogfiinihlla`. It comes from `key` in `manifest.json`, and
+Supabase needs it for the login with Google.
 
 ## Changing the server's address
 

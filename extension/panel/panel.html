@@ -9,6 +9,19 @@
 <body>
   <header><img src="../icons/48.png" alt="" width="26" height="26"><h1>ApplyPorter</h1></header>
 
+  <!-- ==================== Login ==================== -->
+  <section id="login" class="card" hidden>
+    <h2>Log in</h2>
+    <button id="google" hidden>Continue with Google</button>
+    <form id="login-form">
+      <label>Email<input id="email" type="email" autocomplete="email" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button id="log-in" class="main">Log in</button>
+    </form>
+    <div class="between"><a id="sign-up" class="link" target="_blank">Create an account</a>
+      <a id="forgot" class="link" target="_blank">Forgot password?</a></div>
+  </section>
+
   <nav role="tablist" aria-label="Sections">
     <button role="tab" id="tab-fill" aria-controls="fill-view">Fill</button>
     <button role="tab" id="tab-profile" aria-controls="profile-view">Profile</button>
@@ -75,6 +88,20 @@
       <section id="blank" hidden><h3>Left for you</h3><ul class="card rows"></ul></section>
       <details id="filled" class="card" hidden><summary>Filled in</summary><ul class="rows"></ul></details>
       <details id="kept" class="card" hidden><summary>Already filled in, not changed</summary><ul class="rows"></ul></details>
+    </section>
+
+    <section id="submitted" class="card" hidden>
+      <h3>After you submit</h3>
+      <p id="submitted-done" class="small muted" role="status"></p>
+      <button id="submitted-start">I submitted this</button>
+      <form id="submitted-form" hidden>
+        <label>Company<input id="job-company" maxlength="200" required></label>
+        <label>Job title<input id="job-title" maxlength="200" required></label>
+        <label>Link<input id="job-link" type="url" maxlength="2000"></label>
+        <label>Date applied<input id="job-applied_on" type="date" required></label>
+        <p id="submitted-same" class="small" role="alert"></p>
+        <button id="submitted-add" class="main">Add to my applications</button>
+      </form>
     </section>
 
     <section id="learned" hidden>
@@ -154,6 +181,12 @@
     <section class="card">
       <h3>Where your data goes</h3>
       <p id="privacy" class="small muted">Not connected to the ApplyPorter server.</p>
+    </section>
+    <section id="account" class="card" hidden>
+      <h3>Account</h3>
+      <p id="account-email" class="small muted"></p>
+      <div class="actions"><a id="open-portal" class="link" target="_blank">My applications</a>
+        <button id="log-out" class="link">Log out</button></div>
     </section>
     <section id="technical" class="card" hidden>
       <h3>Developer</h3>

@@ -1,6 +1,6 @@
 # ApplyPorter
 
-Helps candidates complete job applications. The user uploads a resume and can add extra profile facts. On a company's application page, the user clicks **Fill this form** in the browser extension, and the app fills in the form for them to review and submit. Later it tracks the application on a dashboard.
+Helps candidates complete job applications. The user uploads a resume and can add extra profile facts. On a company's application page, the user clicks **Fill this form** in the browser extension, and the app fills in the form for them to review and submit. After submitting, the user adds the application to a list in the portal and follows its status there.
 
 Finding or recommending jobs is out of scope.
 
@@ -44,11 +44,13 @@ See [docs/ai-and-costs.md](docs/ai-and-costs.md).
 - A browser extension is needed to fill in forms on other companies' sites. It fills in the forms; Playwright is only for tests.
 - **Keep decisions in Python.** The extension reads, asks and enters.
 - **Hosting: serverless, processor only, no GPU.** Every server feature must work without a GPU, start quickly, and not rely on memory or disk between requests. No background work after a reply. Large libraries and models need a measured reason. Reading resumes needs command-line tools, so the host must allow containers.
-- **Database: Supabase**, later: only login info, applications (company, job title, link, date applied, status) and usage per user. Row level security: each user reaches only their own rows. Never resumes, facts, answers, drafts, job descriptions, or numbers calculated from them. Its secret key stays on the server.
-- **Do not put the server online before login and limits per user exist.**
+- **Portal:** React, TypeScript, Vite, Tailwind and shadcn/ui in `web/`. See [docs/portal.md](docs/portal.md).
+- **Login and database: Supabase.** Only login info, applications (company, job title, link, date applied, status, who added it, when the status changed) and later usage per user. Row level security: each user reaches only their own rows, and `database()` uses the user's own login. Never resumes, facts, answers, drafts, job descriptions, or numbers calculated from them. Its secret key is not used; if it ever is, it stays on the server.
+- **An application is added only after a click.** ApplyPorter cannot know whether the user submitted.
+- **Do not put the server online before limits per user exist.** The login is there.
 - No MCP server: no AI app is involved in filling forms.
-- **Application status** (later): the user changes it on the dashboard. Optional and off by default: reading their email for updates, with the narrowest access, storing only the status, and with a way to turn it off.
-- Not decided yet: frameworks, the serverless provider.
+- **Application status:** the user changes it in the portal. Later, optional and off by default: reading their email for updates, with the narrowest access, storing only the status, and with a way to turn it off.
+- Not decided yet: the serverless provider.
 
 ## Dates and blocks on job pages
 - Check what the page shows after entering a date. If day and month could be swapped, leave the field blank; never guess.
@@ -63,6 +65,7 @@ See [docs/testing.md](docs/testing.md).
 - Browser tests are slow: run two or three parts at the same time, not more.
 
 ## Coding preferences
+- **Use a library wherever one can do the job.** Never write a custom function for something that a maintained library, the framework or the standard library does. Custom code is for ApplyPorter's own rules.
 - Must work for any resume, in any layout, profession or language. Do not tailor code or prompts to one person's resume.
 - No hardcoded regex for understanding resume text. Use a model or an NLP library.
 - Simple English, short functions, one subject per file. Every file, function and setting is explained (`tests/unit/test_docs.py` checks this).
