@@ -4,10 +4,16 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-import facts as fc
-import form_filler as ff
-import model
-import similar
+from backend import answers, learning, model, self_id, settings, similar
+from backend.answers import answer_fields
+from backend.facts import relevant, tokens
+from backend.form import ASK_ONCE, Fact, Field, Profile
+from backend.known_answers import file_purpose
+from backend.labels import DECLINE, LABELS, SELF_ID
+from backend.learning import MAX_TOPIC, MAX_WORDINGS, Observation, classify, looks_secret, tidy
+from backend.replies import ModelAnswers, OptionLabel, SelfIdQuestion, SelfIdQuestions
+from backend.self_id import option_label, self_id_answer
+
 
 SECRET = "Zorbian"  # stands for a private answer that no model may see
 
@@ -21,11 +27,11 @@ class Model:
     def __call__(self, task, text, answer_type, *_, shared=(), **__):
         self.sent.append("\n".join([task, text, *shared]))
         items = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
-        if answer_type is fc.SelfIdQuestions:
-            return fc.SelfIdQuestions(questions=[fc.SelfIdQuestion(id=i["id"], kind=self.kind, options=[
-                fc.OptionLabel(option=o["option"], label=self.labels.get(o["text"], "unclear"))
+        if answer_type is SelfIdQuestions:
+            return SelfIdQuestions(questions=[SelfIdQuestion(id=i["id"], kind=self.kind, options=[
+                OptionLabel(option=o["option"], label=self.labels.get(o["text"], "unclear"))
                 for o in i["options"]]) for i in items])
-        return ff.ModelAnswers(opinion=[], work_permission=[], consent=[], extra=[], answers=[],
+        return ModelAnswers(opinion=[], work_permission=[], consent=[], extra=[], answers=[],
                                demographic=[int(i["id"]) for i in items])
 
 
@@ -33,17 +39,16 @@ class Model:
 def no_model(monkeypatch):
     def refuse(*_, **__):
         raise AssertionError("learning asked a model")
-    monkeypatch.setattr(fc, "chat", refuse)
-    monkeypatch.setattr(fc, "_labelled", dict(fc._labelled))
+    monkeypatch.setattr(model, "chat", refuse)
+    monkeypatch.setattr(self_id, "_labelled", dict(self_id._labelled))
 
 
 @pytest.fixture
 def use(monkeypatch):
     def use(**settings):
-        model = Model(**settings)
-        monkeypatch.setattr(fc, "chat", model)
-        monkeypatch.setattr(ff, "chat", model)
-        return model
+        scripted = Model(**settings)
+        monkeypatch.setattr(model, "chat", scripted)
+        return scripted
     return use
 
 
@@ -55,16 +60,16 @@ def words_only(monkeypatch):
 
 
 def seen(value, label="Which shift suits you?", **more):
-    return fc.Observation(**{"id": "1", "label": label, "kind": "text", "values": [value], **more})
+    return Observation(**{"id": "1", "label": label, "kind": "text", "values": [value], **more})
 
 
 def learned(value="Day", **more):
-    return fc.Fact(**{"id": "f", "topic": "Shift", "value": value, "source": "learned", "private": False,
+    return Fact(**{"id": "f", "topic": "Shift", "value": value, "source": "learned", "private": False,
                       "questions": ["Which shift suits you?"], **more})
 
 
 def learn(value, label="Which shift suits you?", facts=(), **more):
-    return fc.learn([seen(value, label, **more)], list(facts))[0]
+    return learning.learn([seen(value, label, **more)], list(facts))[0]
 
 
 def test_a_new_answer_becomes_a_fact():
@@ -79,7 +84,7 @@ def test_short_names():
     # Yes and no are only right for the exact question.
     question = "Are you not willing to relocate?"
     assert learn("Yes", question, kind="choice", options=["Yes", "No"], category="fact").fact.topic == question
-    assert len(learn("x", "Shift " * 100, category="fact").fact.topic) <= fc.MAX_TOPIC
+    assert len(learn("x", "Shift " * 100, category="fact").fact.topic) <= MAX_TOPIC
 
 
 def test_correcting_a_learned_fact():
@@ -109,7 +114,7 @@ def test_the_same_answer_only_adds_the_wording():
     assert change.fact.questions == ["Which shift suits you?", "Shift"]
     assert learn("Day", facts=[learned()]).reason == "Already known"
     many = learned(questions=[f"q {i}" for i in range(20)])
-    assert len(learn("Day", "Shift", [many], fact="f").fact.questions) == fc.MAX_WORDINGS
+    assert len(learn("Day", "Shift", [many], fact="f").fact.questions) == MAX_WORDINGS
 
 
 @pytest.mark.parametrize("label, category, may_keep", [
@@ -135,7 +140,7 @@ def test_secret_numbers_and_drafts_are_skipped():
         change = learn(value, category="fact")
         assert (change.action, change.may_keep) == ("skip", False)
     assert learn("text", drafted=True).may_keep
-    assert not fc.looks_secret(["+1 (555) 010-9999", "2031-03-02", "Night"])
+    assert not looks_secret(["+1 (555) 010-9999", "2031-03-02", "Night"])
 
 
 HERE = "Are you allowed to work in the country of this job? (visa)"
@@ -176,18 +181,18 @@ def test_a_private_fact_stays_private():
         assert change.fact is None or change.fact.private is True
 
 
-GENDER = {"Woman": "woman", "Lady": "woman", "Man": "man", "Rather skip this": fc.DECLINE}
+GENDER = {"Woman": "woman", "Lady": "woman", "Man": "man", "Rather skip this": DECLINE}
 
 
 def test_self_identification_is_learned_and_reused_without_being_sent(use, resume):
     model = use(labels=GENDER)
     change = learn("Woman", "Gender", kind="choice", options=["Woman", "Man"])
     assert (change.fact.private, change.fact.kind, change.fact.labels) == (True, "gender", ["woman"]) and not model.sent
-    typed = fc.Fact(topic="Pronouns", value=SECRET, private=True, kind="pronouns")
-    profile = ff.Profile(resume=resume, facts=[change.fact, typed])
+    typed = Fact(topic="Pronouns", value=SECRET, private=True, kind="pronouns")
+    profile = Profile(resume=resume, facts=[change.fact, typed])
 
     def fill(*options, kind="choice", label="Your gender identity"):
-        return ff.answer_fields([ff.Field(id="x", label=label, kind=kind, options=options)], profile)[0]
+        return answer_fields([Field(id="x", label=label, kind=kind, options=options)], profile)[0]
     assert fill("Male", "Female").values == ["Female"] and not model.sent  # common wordings are free
     assert fill("Man", "Lady").values == ["Lady"] and model.sent
     assert fill("Man", "Rather skip this").status == "blank"  # never a guess
@@ -209,20 +214,20 @@ VETERAN = {"I am not a protected veteran": "not_a_protected_veteran", "No milita
     ("not_a_protected_veteran", ["No military service", "I am a veteran, not protected"], []),
 ])
 def test_broader_options(mine, options, expected):
-    field = ff.Field(id="x", label="Veteran status", kind="choice", options=options)
-    fact = fc.Fact(topic="Veteran", value="other words", private=True, kind="veteran", labels=[mine])
-    assert fc.self_id_answer(field, "veteran", {o: VETERAN[o] for o in options}, [fact])[0] == expected
+    field = Field(id="x", label="Veteran status", kind="choice", options=options)
+    fact = Fact(topic="Veteran", value="other words", private=True, kind="veteran", labels=[mine])
+    assert self_id_answer(field, "veteran", {o: VETERAN[o] for o in options}, [fact])[0] == expected
 
 
 def test_no_private_facts_means_blank(use, resume):
     model = use(labels=GENDER)
-    field = ff.Field(id="x", label="Gender", kind="choice", options=["Woman", "Man"])
-    answer = ff.answer_fields([field], ff.Profile(resume=resume))[0]
-    assert (answer.status, answer.reason) == ("blank", ff.ASK_ONCE) and not model.sent
+    field = Field(id="x", label="Gender", kind="choice", options=["Woman", "Man"])
+    answer = answer_fields([field], Profile(resume=resume))[0]
+    assert (answer.status, answer.reason) == ("blank", ASK_ONCE) and not model.sent
 
 
 def test_unknown_details_of_a_fact_are_kept():
-    fact = fc.Fact.model_validate({**learned().model_dump(), "note": "mine"})
+    fact = Fact.model_validate({**learned().model_dump(), "note": "mine"})
     assert learn("Night", facts=[fact]).fact.model_dump()["note"] == "mine"
 
 
@@ -235,34 +240,34 @@ def test_contact_details():
 
 def test_common_questions_need_no_model(use, resume):
     model = use()
-    question = fc.FORM_LABELS["self_identification"][0]
-    fact = fc.Fact(topic="Gender", value="x", private=True, kind="gender", labels=["woman"])
-    field = ff.Field(id="x", label=question["question"], kind="choice", options=list(question["options"]))
-    [answer] = ff.answer_fields([field], ff.Profile(resume=resume, facts=[fact]))
+    question = LABELS["self_identification"][0]
+    fact = Fact(topic="Gender", value="x", private=True, kind="gender", labels=["woman"])
+    field = Field(id="x", label=question["question"], kind="choice", options=list(question["options"]))
+    [answer] = answer_fields([field], Profile(resume=resume, facts=[fact]))
     assert answer.category == "demographic"
     assert question["options"][answer.values[0]] == "woman" and not model.sent
 
 
 def test_the_common_labels_are_valid():
-    for question in fc.FORM_LABELS["self_identification"]:
-        assert set(question["options"].values()) <= {*fc.SELF_ID[question["kind"]], fc.DECLINE}
-    assert set(fc.FORM_LABELS["files"].values()) <= {"resume", "autofill", "cover_letter", "other"}
-    for kind, labels in fc.FORM_LABELS["options"].items():
-        assert kind == "decline" or set(labels) <= set(fc.SELF_ID[kind])
+    for question in LABELS["self_identification"]:
+        assert set(question["options"].values()) <= {*SELF_ID[question["kind"]], DECLINE}
+    assert set(LABELS["files"].values()) <= {"resume", "autofill", "cover_letter", "other"}
+    for kind, labels in LABELS["options"].items():
+        assert kind == "decline" or set(labels) <= set(SELF_ID[kind])
 
 
 def test_common_options_are_labelled_right():
     """The free word list may leave an option to the model, but must not be wrong."""
     from pathlib import Path
-    options = json.loads(Path(__file__).with_name("options.json").read_text(encoding="utf-8"))
-    found = [(fc.option_label(question, kind, option), label) for part in options.values()
+    options = json.loads((Path(__file__).with_name("data") / "options.json").read_text(encoding="utf-8"))
+    found = [(option_label(question, kind, option), label) for part in options.values()
              for question, kind, labels in part for option, label in labels.items()]
     assert all(mine in (None, right) for mine, right in found)
     assert sum(mine is not None for mine, _ in found) > len(found) / 2
 
 
 def test_typed_facts():
-    found = fc.classify({"1": "Notice period", "2": "Gender", "3": "Authorized to work in Canada", "4": "Zorb size",
+    found = classify({"1": "Notice period", "2": "Gender", "3": "Authorized to work in Canada", "4": "Zorb size",
                          "5": "What faith do you follow?", "6": "Passport number"})
     assert {k: (f["private"], f["kind"], f["maybe_private"]) for k, f in found.items()} == {
         "1": (False, None, False), "2": (True, "gender", False), "3": (False, None, False), "4": (True, None, False),
@@ -272,26 +277,26 @@ def test_typed_facts():
 def test_without_the_library(words_only):
     assert learn("Woman", "Gender").fact.kind == "gender"
     assert learn("Day", category="fact").action == "add" and learn("Day").action == "unsure"
-    assert fc.classify({"1": "Notice period", "2": "Zorb"}) == {
+    assert classify({"1": "Notice period", "2": "Zorb"}) == {
         "1": {"private": False, "kind": None, "maybe_private": False},
         "2": {"private": True, "kind": None, "maybe_private": False}}
-    assert ff.file_purpose("CV") == "resume" and ff.file_purpose("Zorb") is None
-    assert fc.tidy([learned(id="a"), learned(id="b")])[0] == []
-    facts = [fc.Fact(topic=f"Zorb {i} size", value="v" * 40, private=False) for i in range(200)]
-    assert facts[77] in fc.relevant(facts, ["What is your zorb 77 size?"])
+    assert file_purpose("CV") == "resume" and file_purpose("Zorb") is None
+    assert tidy([learned(id="a"), learned(id="b")])[0] == []
+    facts = [Fact(topic=f"Zorb {i} size", value="v" * 40, private=False) for i in range(200)]
+    assert facts[77] in relevant(facts, ["What is your zorb 77 size?"])
 
 
 def test_only_facts_that_fit_the_form_are_sent():
-    facts = [fc.Fact(id=str(i), topic=f"Years of experience with tool {i}", value="3", private=False) for i in range(300)]
-    notice = fc.Fact(id="n", topic="Notice period", value="Two weeks", private=False)
-    private = fc.Fact(id="p", topic="Notice period", value=SECRET, private=True)
-    unchecked = fc.Fact(id="u", topic="Notice period", value=SECRET)
+    facts = [Fact(id=str(i), topic=f"Years of experience with tool {i}", value="3", private=False) for i in range(300)]
+    notice = Fact(id="n", topic="Notice period", value="Two weeks", private=False)
+    private = Fact(id="p", topic="Notice period", value=SECRET, private=True)
+    unchecked = Fact(id="u", topic="Notice period", value=SECRET)
     similar.load()
-    chosen = fc.relevant([*facts, notice, private, unchecked], ["How much notice do you need to give?", "Shift"])
+    chosen = relevant([*facts, notice, private, unchecked], ["How much notice do you need to give?", "Shift"])
     assert notice in chosen and private not in chosen and unchecked not in chosen
-    assert sum(map(fc.tokens, chosen)) <= model.settings()["openai"]["max_fact_tokens"]
-    assert fc.relevant(facts[:5], []) == facts[:5]  # a few facts are all sent
-    assert fc.relevant(facts, []) == []
+    assert sum(map(tokens, chosen)) <= settings.settings()["openai"]["max_fact_tokens"]
+    assert relevant(facts[:5], []) == facts[:5]  # a few facts are all sent
+    assert relevant(facts, []) == []
 
 
 def test_tidying_up():
@@ -300,20 +305,20 @@ def test_tidying_up():
              learned(id="c", topic="Shoe size", updated=old), learned(id="d", topic="Hat size", updated=old, last_used="2999-01-01"),
              learned(id="e", topic="T-shirt colour", updated=old, source="typed"),
              learned(id="g", topic="Gender", kind="gender"), learned(id="h", topic="Gender", kind="gender")]
-    assert fc.tidy(facts) == ([["a", "b"]], ["c"])
+    assert tidy(facts) == ([["a", "b"]], ["c"])
 
 
 # ---------- Voluntary questions without a saved answer ----------
 
 def voluntary(resume, label, *options, facts=(), kind="choice", **more):
-    field = ff.Field(id="x", label=label, kind=kind, options=list(options))
-    return ff.answer_fields([field], ff.Profile(resume=resume, facts=list(facts), **more))[0]
+    field = Field(id="x", label=label, kind=kind, options=list(options))
+    return answer_fields([field], Profile(resume=resume, facts=list(facts), **more))[0]
 
 
 def test_voluntary_questions_are_declined_by_default(use):
     model = use()
     resume = {"contact": {}}
-    for wording in fc.FORM_LABELS["options"]["decline"]:
+    for wording in LABELS["options"]["decline"]:
         answer = voluntary(resume, "Gender", "Woman", "Man", wording.capitalize())
         assert (answer.status, answer.values, answer.category, answer.fact) == ("fill", [wording.capitalize()], "demographic", None)
     for wording in ("I don’t wish to answer", "I decline to self-identify for this survey", "Prefer not to say."):
@@ -331,7 +336,7 @@ def test_what_is_not_declined(use):
     assert voluntary(resume, "Gender", "Woman", "No answer from me today").status == "blank"
     assert not model.sent
     # The user did answer this, so nothing is declined, whether or not the answer fits.
-    woman = fc.Fact(topic="Gender", value="Female", private=True, kind="gender", labels=["woman"])
+    woman = Fact(topic="Gender", value="Female", private=True, kind="gender", labels=["woman"])
     assert voluntary(resume, "Gender", "Male", "Female", decline, facts=[woman]).values == ["Female"]
     assert voluntary(resume, "Gender", "Man", "Nonbinary", decline, facts=[woman]).status == "blank"
     # An answer to another question does not stand in the way.
@@ -339,8 +344,8 @@ def test_what_is_not_declined(use):
 
 
 def test_only_voluntary_questions_are_declined(monkeypatch):
-    nothing = ff.ModelAnswers(opinion=[], work_permission=[], demographic=[], consent=[], extra=[], answers=[])
-    monkeypatch.setattr(ff, "chat", lambda *_, **__: nothing)
+    nothing = ModelAnswers(opinion=[], work_permission=[], demographic=[], consent=[], extra=[], answers=[])
+    monkeypatch.setattr(model, "chat", lambda *_, **__: nothing)
     for label in ("Which salary band do you expect?", "Do you agree to our terms?"):
         assert voluntary({"contact": {}}, label, "Yes", "No", "Prefer not to say").status == "blank"
 

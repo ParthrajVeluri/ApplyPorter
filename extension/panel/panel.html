@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ApplyPorter</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header><img src="../icons/48.png" alt="" width="26" height="26"><h1>ApplyPorter</h1></header>
+
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-fill" aria-controls="fill-view">Fill</button>
+    <button role="tab" id="tab-profile" aria-controls="profile-view">Profile</button>
+    <button role="tab" id="tab-settings" aria-controls="settings-view">Settings</button>
+  </nav>
+
+  <p id="message" class="banner error" role="alert" hidden></p>
+  <p id="notice" class="banner" role="status" hidden></p>
+  <div id="reconnect-box" class="banner" hidden>Chrome needs your permission to open your folder again.
+    <button id="reconnect" class="link">Reconnect folder</button></div>
+
+  <!-- ==================== Fill ==================== -->
+  <main id="fill-view" role="tabpanel" aria-labelledby="tab-fill">
+    <section class="card">
+      <div class="between"><span class="tag">This page</span><span id="step" class="small muted"></span></div>
+      <h2 id="page-title">Job application</h2>
+      <p id="page-host" class="muted"></p>
+      <details id="job-box">
+        <summary>Job described on another page?</summary>
+        <p id="job" class="small muted"></p>
+        <div class="actions"><button id="read-job" class="link">Read this job</button>
+          <button id="forget-job" class="link" hidden>Forget it</button></div>
+      </details>
+    </section>
+
+    <section class="card rows">
+      <div class="row">
+        <svg aria-hidden="true"><use href="#i-file"/></svg>
+        <label for="attach" class="grow">Attach my resume<span id="attach-name" class="small muted"></span></label>
+        <input id="attach" class="switch" type="checkbox" role="switch" checked aria-describedby="attach-hint">
+      </div>
+      <button class="row" id="open-facts">
+        <svg aria-hidden="true"><use href="#i-user"/></svg>
+        <span class="grow">Facts</span><span id="facts-count" class="muted"></span>
+        <svg aria-hidden="true"><use href="#i-next"/></svg>
+      </button>
+    </section>
+
+    <button id="fill" class="main">Fill this form</button>
+    <button id="allow" hidden></button>
+    <section id="working" class="card" hidden>
+      <div class="bar" aria-hidden="true"></div>
+      <div class="between"><span id="waiting" class="small muted"></span><button id="stop" class="link" hidden>Stop</button></div>
+    </section>
+    <p id="progress" role="status"></p>
+    <p id="attach-hint" class="small muted before">Some sites upload the resume to the company as soon as it is attached.
+      ApplyPorter never submits for you.</p>
+
+    <section id="results" hidden>
+      <div class="tiles" aria-hidden="true">
+        <div><b id="count-filled">0</b><span>filled</span></div>
+        <div><b id="count-draft">0</b><span id="word-draft">drafts</span></div>
+        <div><b id="count-blank">0</b><span>for you</span></div>
+      </div>
+      <p class="small muted">Check everything before you submit. ApplyPorter never submits for you.</p>
+      <p id="warnings" class="banner warn" role="status" hidden></p>
+
+      <section id="draft" hidden>
+        <h3>Drafts to review</h3>
+        <p class="small muted">Written by AI from your profile. Marked sentences may be made up. The check does not find
+          every mistake, so read each draft in full, also those without a mark.</p>
+        <ul></ul>
+      </section>
+      <section id="blank" hidden><h3>Left for you</h3><ul class="card rows"></ul></section>
+      <details id="filled" class="card" hidden><summary>Filled in</summary><ul class="rows"></ul></details>
+      <details id="kept" class="card" hidden><summary>Already filled in, not changed</summary><ul class="rows"></ul></details>
+    </section>
+
+    <section id="learned" hidden>
+      <h3>Learned from your answers</h3>
+      <p id="learn-problem" class="banner warn" hidden><span></span> <button id="learn-again" class="link">Try again</button></p>
+      <ul></ul>
+    </section>
+
+    <!-- Only in dev mode -->
+    <details id="developer" class="card" hidden>
+      <summary>Developer</summary>
+      <p id="cost">Nothing asked yet.</p>
+      <p id="usage" class="small muted"></p>
+    </details>
+  </main>
+
+  <!-- ==================== Profile ==================== -->
+  <main id="profile-view" role="tabpanel" aria-labelledby="tab-profile" hidden>
+    <section class="card rows">
+      <div class="row">
+        <svg aria-hidden="true"><use href="#i-file"/></svg>
+        <div class="grow">Resume<p id="resume-state" class="small muted"></p></div>
+        <label class="link file"><span id="resume-action">Choose</span><input id="resume-file" type="file"
+          accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.md,.html,.tex,.png,.jpg,.jpeg" aria-label="Choose your resume"></label>
+        <button id="read-again" class="link" hidden>Read it again</button>
+      </div>
+      <div class="row">
+        <svg aria-hidden="true"><use href="#i-folder"/></svg>
+        <div class="grow">Saved in<p id="place" class="small muted"></p></div>
+        <button id="pick-folder" class="link" aria-label="Choose a folder">Choose</button>
+      </div>
+    </section>
+    <details id="resume-check" class="card" hidden><summary></summary><ul></ul></details>
+
+    <section>
+      <div class="between"><h3 id="profile-state">Facts</h3>
+        <button id="add-fact" class="link"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add</button></div>
+      <details class="info"><summary>What are facts?</summary>
+        <p class="small muted">Things forms ask that your resume does not say. Be specific, for example “Authorized to
+          work in Canada” and “Yes”. Facts marked as private are never sent to AI.</p></details>
+      <div id="facts"></div>
+    </section>
+
+    <section id="tidy" class="card" hidden>
+      <p class="small muted">You have many facts. Only those that fit a form are used, but a short list is easier to keep right.</p>
+      <button id="tidy-start">Tidy up</button>
+      <ul id="tidy-list"></ul>
+    </section>
+
+    <section id="transfer" class="card">
+      <h3>Export and import</h3>
+      <p class="small muted">Your profile is not saved to a folder. Anything you do not export is lost when Chrome closes.</p>
+      <div class="actions">
+        <button id="export-resume">Export resume.json</button>
+        <button id="export-facts">Export facts.json</button>
+        <label class="button file">Import resume.json<input id="import-resume" type="file" accept=".json"></label>
+        <label class="button file">Import facts.json<input id="import-facts" type="file" accept=".json"></label>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== Settings ==================== -->
+  <main id="settings-view" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <section class="card rows">
+      <div class="row">
+        <label for="learn" class="grow">Learn from my answers<span id="learn-hint" class="small muted">Remembers what you
+          fill in yourself after you click the button, for the next form. Free, without AI.</span></label>
+        <input id="learn" class="switch" type="checkbox" role="switch" checked aria-describedby="learn-hint">
+      </div>
+      <div class="row">
+        <label for="decline" class="grow">Prefer not to answer<span id="decline-hint" class="small muted">Chooses that
+          option for voluntary questions you have not answered, such as gender, ethnicity, veteran status and disability.
+          A fact you saved is used first.</span></label>
+        <input id="decline" class="switch" type="checkbox" role="switch" checked aria-describedby="decline-hint">
+      </div>
+    </section>
+    <section class="card">
+      <h3>Where your data goes</h3>
+      <p id="privacy" class="small muted">Not connected to the ApplyPorter server.</p>
+    </section>
+    <section id="technical" class="card" hidden>
+      <h3>Developer</h3>
+      <p id="technical-text" class="small muted"></p>
+      <a id="test-pages" class="link" target="_blank">Open the test pages</a>
+    </section>
+  </main>
+
+  <footer class="small muted"><span id="provider"></span></footer>
+
+  <template id="fact"><div class="fact card">
+    <input class="topic" placeholder="Topic" aria-label="Topic" list="topics">
+    <input class="value" placeholder="Your answer" aria-label="Your answer">
+    <label class="private"><input type="checkbox"> Private<span class="why"></span></label>
+    <button class="remove" aria-label="Remove this fact" title="Remove"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div></template>
+  <template id="private"><label class="private"><input type="checkbox"> Private<span class="why"></span></label></template>
+
+  <svg width="0" height="0" hidden aria-hidden="true">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5 7-5s6.200 1.400 7 5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  </svg>
+  <datalist id="topics">
+    <option>Authorized to work in (country)</option>
+    <option>Needs visa sponsorship in (country)</option>
+    <option>Earliest start date</option>
+    <option>Notice period</option>
+    <option>Expected salary</option>
+    <option>Willing to relocate</option>
+    <option>Willing to work in the office</option>
+    <option>Willing to travel</option>
+    <option>Country I live in</option>
+    <option>City I live in</option>
+    <option>Languages I speak</option>
+    <option>Highest education</option>
+    <option>Website</option>
+    <option>Has a driving licence</option>
+    <option>Preferred first name</option>
+    <option>Pronouns</option>
+    <option>What I am looking for in my next job</option>
+  </datalist>
+</body>
+</html>

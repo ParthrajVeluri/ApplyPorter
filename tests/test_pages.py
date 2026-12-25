@@ -1,13 +1,16 @@
 """Applications with several pages, and forms with blocks to add, in the real extension."""
 import json
-from pathlib import Path
+import re
 
 import pytest
+from conftest import ROOT
 from playwright.sync_api import expect
-from test_extension import READ, USE_FOLDER, browser, open_panel  # noqa: F401  (browser is a fixture)
+from test_extension import READ, USE_FOLDER, browser, facts_of, open_panel, show_tab  # noqa: F401  (browser is a fixture)
 
-import facts as fc
-import form_filler as ff
+from backend import answers, model
+from backend.costs import LimitReached
+from backend.replies import AnswersAndDrafts, Draft, Drafts
+
 
 RESUME = {
     "contact": {"name": "Alex Sample", "email": "alex@mail.example", "phone": "555 0100",
@@ -45,19 +48,18 @@ def asked(monkeypatch, browser):  # noqa: F811
             line = next(x for x in "\n".join(shared).splitlines() if "Planned weekly" in x).split()[0]
             return " ".join(f"{s} [{line if r == 'R' else '-'}]" for s, r in parts)
         fields = [json.loads(x) for x in text.splitlines() if x.startswith('{"id"')]
-        drafts = [ff.Draft(id=f["id"], text=write(WHY if "Example Ltd" in f["question"] else PROJECT))
+        drafts = [Draft(id=f["id"], text=write(WHY if "Example Ltd" in f["question"] else PROJECT))
                   for f in fields if "length" in f]
-        if answer_type is ff.Drafts:
-            return ff.Drafts(drafts=drafts, names=[])
-        reply = ff.AnswersAndDrafts(opinion=[int(d.id) for d in drafts], work_permission=[], demographic=[], consent=[],
+        if answer_type is Drafts:
+            return Drafts(drafts=drafts, names=[])
+        reply = AnswersAndDrafts(opinion=[int(d.id) for d in drafts], work_permission=[], demographic=[], consent=[],
                                     extra=[], answers=[], drafts=drafts, names=[])
         for f in fields:
             if "authorized" in f["question"]:
                 reply.work_permission.append(f"{f['id']}|Testland|Testland")
                 reply.answers.append(f"{f['id']}|F1|Yes")
         return reply
-    monkeypatch.setattr(ff, "chat", chat)
-    monkeypatch.setattr(fc, "chat", chat)
+    monkeypatch.setattr(model, "chat", chat)
     return calls
 
 
@@ -68,6 +70,7 @@ def start(context, tmp_path, address, facts=FACTS, resume=RESUME):
         path.write_text(json.dumps(value))
         panel.set_input_files(f"#import-{name}", path)
     expect(panel.locator("#fill")).to_be_enabled()
+    show_tab(panel, "fill")
     return page, panel
 
 
@@ -121,6 +124,7 @@ def test_a_whole_workday_application(browser, asked, tmp_path):  # noqa: F811
     page, panel = start(browser, tmp_path, "workday.html")
     panel.set_input_files("#resume-file", {"name": "alex.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"})
     expect(panel.locator("#resume-state")).to_contain_text("alex.pdf")
+    panel.click("#job-box summary")
     panel.click("#read-job")
     expect(panel.locator("#job")).to_contain_text("Data Coordinator")
     page.click("#apply")
@@ -225,7 +229,7 @@ def test_doubtful_sentences_are_shown_and_can_be_settled(browser, asked, tmp_pat
     expect(item.locator("mark")).to_have_text(WHY[1][0])
     expect(item.locator(".warning")).to_contain_text("“40” is not in your resume or facts")
     expect(panel.locator("#warnings")).to_contain_text("1 sentence")
-    assert "rgb(214, 69, 69)" in page.evaluate("why.style.outline")
+    assert "rgb(217, 72, 15)" in page.evaluate("why.style.outline")
     item.locator("summary").click()
     expect(item.locator("details li").first).to_contain_text("Resume: ")
 
@@ -245,7 +249,7 @@ def test_doubtful_sentences_are_shown_and_can_be_settled(browser, asked, tmp_pat
     fill(panel)
     item.get_by_text("It’s true").click()
     expect(item.locator("mark")).to_have_count(0)
-    assert "rgb(252, 163, 17)" in page.evaluate("why.style.outline")
+    assert "rgb(36, 80, 245)" in page.evaluate("why.style.outline")
     panel.locator("#learned li", has_text="Save this as a fact").get_by_text("Save", exact=True).click()
     panel.wait_for_timeout(500)
     [fact] = [f for f in json.loads(panel.evaluate(READ, "facts.json")) if f["topic"].startswith("About me")]
@@ -279,13 +283,13 @@ def test_reviewed_drafts_are_used_again(browser, asked, tmp_path):  # noqa: F811
 
 
 def test_a_draft_that_did_not_fit_can_be_asked_for(browser, asked, monkeypatch, tmp_path):  # noqa: F811
-    scripted = ff.chat
+    scripted = model.chat
 
     def chat(task, text, answer_type, *a, **k):
-        if answer_type is ff.AnswersAndDrafts:
-            raise ff.LimitReached("too dear")
+        if answer_type is AnswersAndDrafts:
+            raise LimitReached("too dear")
         return scripted(task, text, answer_type, *a, **k)
-    monkeypatch.setattr(ff, "chat", chat)
+    monkeypatch.setattr(model, "chat", chat)
     page, panel = start(browser, tmp_path, "form.html")
     fill(panel)
     assert page.input_value("#why") == ""
@@ -342,7 +346,7 @@ def test_voluntary_questions_are_declined_until_the_user_answers(browser, asked,
     fill(panel)
     assert values() == {"name": "", "date": "", "disability": "I do not want to answer"}
     page.wait_for_timeout(1000)
-    assert panel.evaluate("profile.facts") == [] and asked == []  # the default is not an answer of the user
+    assert facts_of(panel) == [] and asked == []  # the default is not an answer of the user
 
     # What the user chooses instead is remembered, as a private fact.
     page.evaluate("saved = {}")
@@ -352,7 +356,7 @@ def test_voluntary_questions_are_declined_until_the_user_answers(browser, asked,
     page.get_by_role("option", name="White (Testland)").click()
     page.get_by_label("Yes, I have read").focus()
     expect(panel.locator("#learned li", has_text="Ethnicity")).to_have_count(1, timeout=10000)
-    [fact] = panel.evaluate("profile.facts")
+    [fact] = facts_of(panel)
     assert (fact["value"], fact["private"], fact["kind"]) == ("White (Testland)", True, "race")
     page.evaluate("saved = {}")
     page.evaluate("go(5)")
@@ -363,7 +367,9 @@ def test_voluntary_questions_are_declined_until_the_user_answers(browser, asked,
     assert values()["race"] == "White (Testland)" and values()["gender"] == "Decline To Self Identify"
 
     # It can be switched off, and that is remembered.
+    show_tab(panel, "settings")
     panel.uncheck("#decline")
+    show_tab(panel, "fill")
     page.evaluate("saved = {}; go(5)")
     page.wait_for_timeout(500)
     fill(panel)
@@ -384,13 +390,15 @@ def test_lists_that_open_slowly(browser, asked, tmp_path):  # noqa: F811
 
 @pytest.fixture
 def scan_page(browser):  # noqa: F811
-    """Opens a page of tests/ with the scripts of the extension in it, without the panel."""
+    """Opens a page of dev/pages/ with the scripts of the extension in it, without the panel."""
     def start(address):
         page = browser.new_page()
         page.goto(browser.site.replace("form.html", address))
         page.evaluate("() => { window.chrome ??= {}; chrome.runtime = { sendMessage: async () => {} }; }")
-        for script in ("dates.js", "content.js"):
-            page.evaluate((Path(__file__).parent.parent / "extension" / script).read_text(encoding="utf-8") + "\n;0")
+        folder = ROOT / "extension" / "page"
+        names = re.search(r"SCRIPTS = \[(.*?)\]", (ROOT / "extension" / "panel" / "page.js").read_text())[1]
+        scripts = [(folder / f"{name}.js").read_text(encoding="utf-8") for name in re.findall(r"\w+", names)]
+        page.evaluate("(() => {" + "\n".join(scripts) + "})()")
         return page
     return start
 

@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-import similar
+from backend import similar
 
-QUESTIONS = json.loads(Path(__file__).with_name("questions.json").read_text(encoding="utf-8"))
+
+QUESTIONS = json.loads((Path(__file__).with_name("data") / "questions.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module", autouse=True)

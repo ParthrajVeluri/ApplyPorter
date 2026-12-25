@@ -21,15 +21,15 @@ Resume.pdf
 resume.json
 Resume_latex.tex
 facts.json
-test_resumes/scanned.pdf
+tests/resumes/scanned.pdf
 facts.backup.json
 facts.damaged-*.json
 
-# Language model, fetched by similar.py
+# Language model, fetched by backend/similar.py
 models/
 
 # Saved copies of real application pages
-tests/clones/
+dev/clones/
 
 drafts.json
 facts.numbers.json

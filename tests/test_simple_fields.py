@@ -5,13 +5,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import form_filler as ff
 import server
-import similar
-import simple_fields as simple
-from form_filler import Field, Profile
+from backend import model, similar
+from backend.dates import read_date
+from backend.draft_warnings import draft_warnings, numbers_in
+from backend.drafts import sentences_of
+from backend.form import Field, Profile
+from backend.known_answers import known_answer
+from backend.places import place_parts
+from backend.profile_lines import profile_lines
+from backend.simple_fields import section_value
 
-CLAIMS = json.loads(Path(__file__).with_name("claims.json").read_text(encoding="utf-8"))
+CLAIMS = json.loads((Path(__file__).with_name("data") / "claims.json").read_text(encoding="utf-8"))
 JOB = {"title": "Baker", "company": "Green Bakery", "location": None, "start_date": "2019", "end_date": None, "highlights": []}
 
 
@@ -20,7 +25,7 @@ def field(label, kind="text", **more):
 
 
 def answer(label, resume, kind="text", keys=(), **more):
-    found = ff.known_answer(field(label, kind, **more), Profile(resume=resume), list(keys))
+    found = known_answer(field(label, kind, **more), Profile(resume=resume), list(keys))
     return found.values if found and found.status == "fill" else None
 
 
@@ -45,7 +50,7 @@ def test_names(name, first, last):
     ("01/05/2024", (2024, None, None)),  # January or May
     ("2019 - 2021", (None, None, None)), ("Present", (None, None, None)), ("", (None, None, None)), (None, (None, None, None))])
 def test_dates(text, expected):
-    assert simple.read_date(text) == expected
+    assert read_date(text) == expected
 
 
 @pytest.mark.parametrize("location, expected", [
@@ -53,7 +58,7 @@ def test_dates(text, expected):
     ("Austin, Texas, USA", {"city": "Austin", "region": "Texas", "country": "USA"}),
     ("Sampleville", {}), ("Remote, anywhere", {}), (None, {})])
 def test_places(location, expected):
-    assert simple.place_parts(location) == expected
+    assert place_parts(location) == expected
 
 
 def test_the_current_job_is_only_used_if_it_is_clear():
@@ -86,7 +91,7 @@ def test_one_block_for_each_job(jobs):
 def test_dates_of_a_block():
     def date(label, row, kind="month", **entry):
         f = field(label, kind, section="Work Experience", row=row)
-        return simple.section_value(f, {"experience": [{**JOB, **entry}]})
+        return section_value(f, {"experience": [{**JOB, **entry}]})
     assert date("From", 0, start_date="March 2019") == (["2019-03"], "")
     assert date("From", 0) == (["2019"], "")  # the page may have a box for the year; dates.js says what is missing
     assert date("From", 0, "date", start_date="March 2019") == (["2019-03"], "")
@@ -127,12 +132,12 @@ def test_only_general_drafts_are_used_again():
 def warned(part):
     if not similar.load():
         pytest.skip("the language model is not set up")
-    lines = ff.profile_lines(Profile(resume=CLAIMS["resume"]))
+    lines = profile_lines(Profile(resume=CLAIMS["resume"]))
     found = []
     for truth, text, source in CLAIMS[part]:
         line = next((k for k, (_, value) in lines.items() if source and source in value), "-")
-        sentences = ff.sentences_of(f"{text} [{line}]")
-        found.append((truth is True, truth, bool(ff.draft_warnings(
+        sentences = sentences_of(f"{text} [{line}]")
+        found.append((truth is True, truth, bool(draft_warnings(
             field("What would you bring to this job?", "textarea"), sentences, [], lines, CLAIMS["posting"])[0])))
     return found
 
@@ -149,4 +154,4 @@ def test_warnings_about_made_up_sentences(part):
     ("5,000 samples", ["5000"]), ("5.000 Proben", ["5000"]), ("$2,500 (15%).", ["2500", "15"]), ("GPA 3.7/4.0", ["3.7", "4.0"]),
     ("2019-2021", ["2019", "2021"]), ("3,5 Jahre", ["3.5"])])
 def test_numbers_are_read_whole(text, expected):
-    assert ff.numbers_in(text) == expected
+    assert numbers_in(text) == expected
