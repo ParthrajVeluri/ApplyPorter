@@ -69,8 +69,8 @@ def test_every_task_starts_with_the_same_text(openai_says):
     sent = openai_says(answer())
     shared = ("rules", "resume", "facts")
     model.chat("task 1", "data 1", facts.SelfIdQuestions, 50, shared=shared)
-    openai_says(answer('{"verdicts": [], "names": []}'))
-    model.chat("task 2", "data 2", ff.Review, 50, shared=shared)
+    openai_says(answer('{"drafts": [], "names": []}'))
+    model.chat("task 2", "data 2", ff.Drafts, 50, shared=shared)
     first, second = (r["input"] for r in sent)
     assert first[:2] == second[:2]
     assert [p["text"] for p in first[1]["content"]] == ["resume", "facts"]
@@ -84,17 +84,15 @@ def test_real_tasks_share_their_start(monkeypatch, resume):
     def chat(task, text, answer_type, *_, shared=(), **__):
         starts.append(shared)
         if answer_type is ff.Drafts:
-            return ff.Drafts(drafts=[ff.Draft(id="1", text="I work.")])
-        if answer_type is ff.Review:
-            return ff.Review(verdicts=[], names=[])
-        return ff.ModelAnswers(opinion=["1|I work."], work_permission=[], demographic=[], consent=[],
-                               extra=[], answers=[])
+            return ff.Drafts(drafts=[ff.Draft(id="1", text="I work. [R1]")], names=[])
+        return ff.ModelAnswers(opinion=[1], work_permission=[], demographic=[], consent=[], extra=[], answers=[],
+                               drafts=[ff.Draft(id="1", text="I work. [R1]")])
     monkeypatch.setattr(ff, "chat", chat)
     profile = ff.Profile(resume=resume, facts=[{"topic": "a", "value": "b", "private": False}])
     fields = [ff.Field(id="1", label="Unknown file", kind="file"), ff.Field(id="2", label="Why?", kind="textarea")]
     ff.answer_fields(fields, profile, "Company A")
     ff.draft_answers(fields[1:], profile, "Company B")
-    assert len(starts) == 4 and all(start == starts[0] for start in starts) and len(starts[0]) == 3
+    assert len(starts) == 2 and all(start == starts[0] for start in starts) and len(starts[0]) == 3
     assert "Company" not in "".join(starts[0])
 
 
@@ -199,10 +197,44 @@ def test_health_says_who_gets_the_data(config):
     assert health["provider"] == "openai" and health["questions"] == 30 and KEY not in json.dumps(health)
 
 
-def test_no_call_can_go_over_the_limit(openai_says, config):
-    config("[openai]\nflex = no\ncache = off")
+def test_the_limit_grows_with_the_page(config):
+    def cents(**page):
+        with model.spending(limited=True, **page) as spent:
+            return spent.limit * 100
+    assert cents() == pytest.approx(0.05)
+    assert cents(questions=5) == pytest.approx(0.06) and cents(questions=3, drafts=2) == pytest.approx(0.096)
+    assert cents(questions=300) == cents(drafts=50) == pytest.approx(0.2)
+    with model.spending() as spent:  # reading a resume
+        assert spent.limit is None and spent.left is None
+    config("[openai]\nmax_cents = 0")
+    with model.spending(limited=True) as spent:
+        assert spent.limit is None
+
+
+def test_a_call_that_was_not_made_does_not_raise_the_limit(openai_says, config):
+    openai_says(answer())
+    with model.spending(limited=True) as spent:
+        with pytest.raises(model.LimitReached), model.asking(2, 1):
+            model.chat("t", "long text " * 9000, facts.SelfIdQuestions, 100)
+        assert (spent.questions, spent.drafts) == (0, 0)
+        with model.asking(2, 1):
+            model.chat("t", "d", facts.SelfIdQuestions, 100)
+        assert (spent.questions, spent.drafts) == (2, 1)
+
+
+def test_the_profile_is_only_kept_if_more_pages_follow(openai_says, config):
     sent = openai_says(answer())
-    with model.spending(limit=0.0001) as spent:
+    for pages in (False, True):
+        with model.spending(pages=pages):
+            model.chat("t", "d", facts.SelfIdQuestions, 50, shared=("rules", "resume"))
+    marks = ["prompt_cache_breakpoint" in json.dumps(request["input"]) for request in sent]
+    assert marks == [False, True]
+
+
+def test_no_call_can_go_over_the_limit(openai_says, config):
+    config("[openai]\nflex = no\ncache = off\ncents_per_page = 0.01")
+    sent = openai_says(answer())
+    with model.spending(limited=True) as spent:
         with pytest.raises(model.LimitReached):
             model.chat("t", "long text " * 1000, facts.SelfIdQuestions, 100)
         assert not sent and spent.dollars == 0
@@ -214,20 +246,31 @@ def test_no_call_can_go_over_the_limit(openai_says, config):
 
 
 def test_a_cut_off_reply_is_used_up_to_the_cut(openai_says):
-    openai_says(answer('{"opinion": ["3|"], "work_permission": [], "demographic": [], '
+    openai_says(answer('{"opinion": [3], "work_permission": [], "demographic": [], '
                        '"consent": [4], "extra": [], "answers": ["1|R1|Jane", "2|R3|Toro', "incomplete"))
     reply = model.chat("t", "d", ff.ModelAnswers, 50)
     assert reply.answers == ["1|R1|Jane"] and reply.category("4") == "consent" and reply.extra == []
     assert not reply.cut_off  # all kinds of fields were complete
-    openai_says(answer('{"opinion": ["3|"], "consent": [4', "incomplete"))
+    openai_says(answer('{"opinion": [3], "consent": [4', "incomplete"))
     assert model.chat("t", "d", ff.ModelAnswers, 50).cut_off
 
 
 def test_the_server_counts_what_a_form_cost_before(config, monkeypatch):
     limits = []
-    monkeypatch.setattr(server, "answer_fields", lambda *_: limits.append(model._spending.get().limit) or [])
+    monkeypatch.setattr(server, "answer_fields", lambda *_: limits.append(model._spending.get().left) or [])
     with TestClient(server.app, base_url="http://localhost") as client:
-        for spent in (0, 0.0002, 1):
-            client.post("/answers", json={"profile": {"resume": {}}, "fields": [], "spent": spent},
-                        headers={"Origin": "chrome-extension://x"})
-    assert limits == pytest.approx([0.0003, 0.0001, 0])
+        for page in ({}, {"before": 0.0002}, {"before": 0.0002, "questions": 5, "drafts": 1}):
+            reply = client.post("/answers", json={"profile": {"resume": {}}, "fields": [], "page": page},
+                                headers={"Origin": "chrome-extension://x"})
+            assert reply.json()["spent"]["before"] == page.get("before", 0)
+    assert limits == pytest.approx([0.0005, 0.0003, 0.0006])
+
+
+def test_only_the_named_extensions_and_hosts_may_use_the_server(config):
+    config("[server]\nhosts = api.example\nextensions = abc, def")
+    with TestClient(server.app, base_url="http://api.example") as client:
+        def status(origin, **more):
+            return client.post("/tidy", json={"facts": []}, headers={"Origin": origin, **more}).status_code
+        assert status("chrome-extension://def") == 200
+        assert status("chrome-extension://other") == status("https://def") == 403
+        assert status("chrome-extension://def", Host="other.example") == 403

@@ -3,15 +3,15 @@ fastapi
 uvicorn
 pydantic
 nltk
-python-dateutil
 openai
 python-dotenv
 babel
 python-stdnum
-# Needs PyTorch. Install the small version for processors first, or pip fetches several GB:
-#   uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+pycountry
+# To find similar questions. After installing, run: python similar.py
 # Without it the app still works, but asks you more often.
-sentence-transformers
+onnxruntime
+tokenizers<1
 
 # Tests
 pytest

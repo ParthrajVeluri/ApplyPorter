@@ -1,6 +1,5 @@
 // The side panel: keeps the profile on the user's device and runs the filling, on click only.
 // Which answer goes where is decided by the Python server.
-const SERVER = "http://localhost:8000";
 const tabId = Number(new URLSearchParams(location.search).get("tab"));
 const $ = (id) => document.getElementById(id);
 
@@ -8,6 +7,7 @@ const profile = { resume: null, file: null, facts: [] }; // file: { name, type, 
 let folder = null; // the chosen folder, or null when session storage is used
 let stopped = false;
 let pageText = ""; // the job posting
+let whole = null; // the profile as it is sent to the server
 const usedFacts = new Map(); // field id -> id of the fact that was filled in
 const sorted = new Map(); // field id -> what filling found out about the question
 
@@ -71,13 +71,38 @@ async function server(path, body, quiet = !body) {
   return reply;
 }
 
-// Shows what the current form cost. A local model costs nothing.
-const cost = { dollars: 0, tokens_in: 0, tokens_reused: 0 };
-function addCost(spent) {
-  for (const name of Object.keys(cost)) cost[name] += spent[name];
-  $("cost").hidden = !cost.tokens_in;
-  $("cost").textContent = `Cost of this form: about ${(cost.dollars * 100).toFixed(3)} cents. ` +
-    `${Math.round(100 * cost.tokens_reused / cost.tokens_in)}% of the text was reused at a lower price.`;
+// ---------- What it costs ----------
+// The server keeps nothing, so the panel counts what this page and this application have used.
+
+let use = { before: 0, questions: 0, drafts: 0, pages: false }; // of this page, sent with every request
+let application = null; // { key, pages: { address or step: dollars } }
+
+// Workday and others keep one address for a job and add the steps after "/apply".
+function applicationKey(address, step) {
+  const { origin, pathname } = new URL(address);
+  const [job, apply] = pathname.split(/\/apply(?=\/|$)/);
+  return origin + (apply !== undefined ? job : step ? "" : pathname);
+}
+
+async function openApplication(address, step) {
+  const key = applicationKey(address, step);
+  const { applications = {} } = await chrome.storage.session.get("applications"); // amounts only
+  application = applications[key] || { key, pages: {} };
+  application.page = step ? `step ${step.now}` : address.split("#")[0];
+}
+
+const cents = (dollars) => `${(dollars * 100).toFixed(3)} cents`;
+async function addCost(spent, separate = false) {
+  if (!separate) use = { ...use, before: spent.before + spent.dollars, questions: spent.questions, drafts: spent.drafts };
+  const { pages, page: name, key } = application;
+  pages[name] = (pages[name] || 0) + spent.dollars;
+  const { applications = {} } = await chrome.storage.session.get("applications");
+  await chrome.storage.session.set({ applications: { ...applications, [key]: application } });
+  const all = Object.values(pages);
+  $("cost").hidden = false;
+  $("cost").textContent = (use.before ? `This page cost about ${cents(use.before)}` +
+    (spent.limit && !separate ? ` (limit ${cents(spent.limit)}).` : ".") : "This page needed no AI, so it cost nothing.") +
+    (all.length > 1 || all[0] !== use.before ? ` This application so far: ${cents(all.reduce((a, b) => a + b, 0))}.` : "");
 }
 
 // ---------- Saving the profile: resume.json and facts.json are separate files ----------
@@ -160,6 +185,7 @@ async function loadFolder() {
   // Read everything before changing anything, so a damaged file loses nothing.
   const read = { resume: resume && parseResume(await resume.text()), file: file && await pack(file) };
   await loadFacts();
+  await loadDrafts();
   for (const part of ["resume", "file"]) {
     const differs = profile[part] && read[part] && toText(profile[part]) !== toText(read[part]);
     if (read[part] && !(differs && part === "resume" && !confirm(
@@ -167,7 +193,7 @@ async function loadFolder() {
       "Cancel replaces it with the one shown in the panel."))) profile[part] = read[part];
     else if (profile[part]) await save(part);
   }
-  await chrome.storage.session.clear(); // the folder has it now
+  await chrome.storage.session.remove(["resume", "file", "facts", "drafts"]); // the folder has them now
 }
 
 async function load() {
@@ -184,6 +210,7 @@ async function load() {
   if (!folder) {
     Object.assign(profile, await chrome.storage.session.get(["resume", "file"]));
     await changeFacts((facts) => facts);
+    await loadDrafts();
   }
   showProfile();
   $("profile").open = !profile.resume;
@@ -299,18 +326,19 @@ async function page(frameId, name, ...args) {
 async function openPage() {
   let frames;
   try {
-    frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["content.js"] });
+    frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["dates.js", "content.js"] });
   } catch {
     throw new Error("ApplyPorter has no access to this page. Click its icon in the toolbar on this tab, then try again.");
   }
   return frames.map((f) => f.frameId);
 }
 
-async function scan(frames) {
+async function scan(frames, done = new Set(), open = true) {
   const found = [];
   for (const frameId of frames) {
+    const known = [...done].filter((id) => id.startsWith(`${frameId}:`)).map((id) => id.slice(id.indexOf(":") + 1));
     // Embedded frames, such as ads and captchas, can go away while the form is filled in.
-    const fields = await page(frameId, "scan").catch((err) => { if (!frameId) throw err; });
+    const fields = await page(frameId, "scan", open, known).catch((err) => { if (!frameId) throw err; });
     for (const field of fields || []) {
       found.push({ ...field, id: `${frameId}:${field.id}`, frameId, inPage: field.id });
     }
@@ -318,13 +346,23 @@ async function scan(frames) {
   return found;
 }
 
-const forServer = ({ id, label, kind, options, required, max_length, field }) =>
-  ({ id, label, kind, options, required, max_length, field });
+const forServer = ({ id, label, kind, options, required, max_length, field, autocomplete, group, section, row }) =>
+  ({ id, label, kind, options, required, max_length, field, autocomplete, group, section, row });
 
-function show(list, field, answer, notes = []) {
+// Asks the server for answers, with what it needs to know about this page.
+async function askServer(path, fields, page = use) {
+  const reply = await server(path, { profile: whole, fields, posting: pageText, page, numbers });
+  await addCost(reply.spent, page !== use);
+  await keepNumbers(reply.numbers);
+  return reply.answers;
+}
+
+const titleOf = ({ label, required, section, row }) => (section && row >= 0 ? `${section} ${row + 1}: ` : "") + label + (required ? " *" : "");
+
+function show(list, field, answer, notes = [], actions = {}) {
   const item = element("li", "");
   item.dataset.field = field.id;
-  item.append(element("div", field.label + (field.required ? " *" : ""), "question"));
+  item.append(element("div", titleOf(field), "question"));
   if (answer) item.append(element("div", answer, "answer"));
   for (const note of notes) item.append(element("div", note, "hint"));
   const button = (text, action) => {
@@ -332,25 +370,24 @@ function show(list, field, answer, notes = []) {
     b.onclick = guard(action);
     item.append(b);
   };
-  button("Go to field", () => page(field.frameId, "show", field.inPage));
-  if (list === "draft") {
-    button("Mark reviewed", () => page(field.frameId, "reviewed", field.inPage));
-    button("Clear", () => page(field.frameId, "clear", field.inPage));
-  }
+  if (field.inPage) button("Go to field", () => page(field.frameId, "show", field.inPage));
+  for (const [text, action] of Object.entries(actions)) button(text, action);
   $(list).querySelector("ul").append(item);
   $(list).hidden = false;
+  return item;
 }
 
 function dropItem(list, id) {
   document.querySelector(`#${list} li[data-field="${id}"]`)?.remove();
-  $(list).hidden = !$(list).querySelector("li");
+  $(list).hidden = !$(list).querySelector("li[data-field]");
 }
 
 // The page reports a draft that the user edited, cleared or marked as reviewed, and the
 // fields that the user filled in.
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.tab?.id !== tabId) return;
-  if (message.reviewed) dropItem("draft", `${sender.frameId}:${message.reviewed}`);
+  if (message.reviewed) draftReviewed(`${sender.frameId}:${message.reviewed}`, message.text);
+  if (message.edited) draftEdited(`${sender.frameId}:${message.edited}`, message.text);
   if (!message.observed) return;
   const observed = message.observed.map((o) => ({ ...o, id: `${sender.frameId}:${o.id}` }));
   for (const { id } of observed) dropItem("blank", id);
@@ -363,16 +400,9 @@ $("learn").onchange = guard(async () => {
 });
 let watched = []; // frames of the page where the user clicked Fill
 
-async function enterDraft(field, answer) {
-  if (answer.status === "blank") return show("blank", field, "", [answer.reason]);
-  const problem = await page(field.frameId, "draft", field.inPage, answer.values[0]);
-  if (problem) show("blank", field, "", [problem, `Draft: ${answer.values[0]}`]);
-  else show("draft", field, answer.values[0], [answer.reason, ...answer.sources].filter(Boolean));
-}
-
-async function useAnswer(field, answer, whole) {
+async function useAnswer(field, answer) {
   if (answer.status === "draft") return enterDraft(field, answer);
-  if (answer.status === "blank") return show("blank", field, "", [answer.reason]);
+  if (answer.status === "blank") return showBlank(field, answer);
   if (answer.status === "attach") {
     if (!$("attach").checked) return show("blank", field, "", ["You chose not to attach your resume"]);
     if (!profile.file) return show("blank", field, "", ["Choose your resume file in the panel first"]);
@@ -381,24 +411,15 @@ async function useAnswer(field, answer, whole) {
   }
   let { values, sources } = answer;
   if (field.kind === "search") {
-    // Type the answer, then let Python pick from what the page suggests.
-    let options = [];
-    for (const text of new Set([values[0], values[0].split(",")[0]])) {
-      options = await page(field.frameId, "search", field.inPage, text);
-      if (options.length) break;
+    const missing = [];
+    const entered = [];
+    for (const value of values) {
+      if (stopped) break;
+      if (await searchFor(field, value)) entered.push(value); else missing.push(value);
     }
-    let choice = null;
-    if (options.length) {
-      const reply = await server("/answers", { profile: whole, posting: pageText, spent: cost.dollars,
-        fields: [{ ...forServer(field), kind: "choice", options, wanted: values }] });
-      addCost(reply.spent);
-      [choice] = reply.answers;
-    }
-    if (choice?.status !== "fill") {
-      await page(field.frameId, "clearSearch", field.inPage);
-      return show("blank", field, "", [`No suggestion clearly matches “${values[0]}”`]);
-    }
-    ({ values, sources } = choice);
+    if (entered.length) show("filled", field, entered.join(", "), sources);
+    if (missing.length) show("blank", field, "", [`No suggestion clearly matches “${missing.join("”, “")}”`]);
+    return;
   }
   const problem = await page(field.frameId, "fill", field.inPage, values);
   if (problem) show("blank", field, "", [problem, `Suggested: ${values.join(", ")}`]);
@@ -408,22 +429,82 @@ async function useAnswer(field, answer, whole) {
   }
 }
 
+// Types a value, then lets Python pick from what the page suggests.
+async function searchFor(field, value) {
+  let options = [];
+  for (const text of new Set([value, value.split(",")[0]])) {
+    options = await page(field.frameId, "search", field.inPage, text);
+    if (options.length) break;
+  }
+  const [choice] = options.length
+    ? await askServer("/answers", [{ ...forServer(field), kind: "choice", options, wanted: [value] }]) : [];
+  if (choice?.status === "fill" && !await page(field.frameId, "fill", field.inPage, choice.values)) return true;
+  await page(field.frameId, "clearSearch", field.inPage);
+  return false;
+}
+
+function showBlank(field, answer) {
+  if (!answer.reason) return; // nothing for the user to do
+  show("blank", field, "", [answer.reason], answer.may_draft ? { "Draft this": () => draftThis(field) } : {});
+}
+
+// Adds a block for each job, school and so on in the resume, and fills it in.
+async function fillSections(frames, done) {
+  for (const frameId of frames) {
+    const found = await page(frameId, "sections").catch(() => []);
+    if (!found.length) continue;
+    const { sections } = await server("/sections", { resume: profile.resume, sections: found.map(({ id, label, button }) => ({ id, label, button })) }, true);
+    for (const { id, label, count } of sections) {
+      const about = { id: `${frameId}:${id}`, label, frameId };
+      if (found.find((s) => s.id === id).taken) {
+        show("kept", about, "Has entries already, so none were added. Check that they are complete.");
+        continue;
+      }
+      for (let row = 0; row < count && !stopped; row++) {
+        $("progress").textContent = `Adding ${label} ${row + 1} of ${count}…`;
+        let problem = await page(frameId, "addBlock", id, row, label);
+        // An answer can make another field appear or go away, so look a second time.
+        for (let round = 0; round < 2 && !problem && !stopped; round++) {
+          const fields = (await scan([frameId], done, "block")).filter((f) => f.section === label && f.row === row && !done.has(f.id));
+          if (!fields.length) break;
+          const answers = await askServer("/answers", fields.map(forServer)); // from the resume, without AI
+          for (const [i, answer] of answers.entries()) {
+            done.add(fields[i].id);
+            if (!fields[i].value && !stopped) await useAnswer(fields[i], answer);
+          }
+        }
+        if (!stopped) problem ||= await page(frameId, "closeBlock");
+        if (!problem) for (const item of document.querySelectorAll("#blank li[data-field]")) item.dataset.checked = true;
+        if (problem) {
+          show("blank", { ...about, label: `${label} ${row + 1}` }, "", [problem, ...(row + 1 < count ? [`${count - row - 1} more in your resume were not added`] : [])]);
+          break;
+        }
+      }
+    }
+  }
+}
+
 async function fillForm() {
   for (const list of ["draft", "blank", "filled", "kept"]) {
     $(list).hidden = true;
     $(list).querySelector("ul").replaceChildren();
   }
   $("allow").hidden = true;
-  Object.assign(cost, { dollars: 0, tokens_in: 0, tokens_reused: 0 });
   $("cost").hidden = true;
+  forgetDrafts();
   usedFacts.clear();
   sorted.clear();
   $("progress").textContent = "Looking at the form…";
   const frames = await openPage();
-  pageText = await page(0, "posting");
+  await page(0, "ready", frames.length === 1); // a form in a frame loads by itself
+  const steps = (await Promise.all(frames.map((f) => page(f, "step").catch(() => null)))).find(Boolean);
+  await openApplication(await page(0, "address"), steps);
+  // Only keep the profile ready at OpenAI, which costs extra, if more pages are likely to need it.
+  use = { before: 0, questions: 0, drafts: 0, pages: !!steps && steps.now < steps.total };
+  pageText = (await savedJob())?.text || await page(0, "posting");
   const limits = await server("/health"); // how many questions the model can take at a time
   await classifyFacts();
-  const whole = { resume: profile.resume, facts: profile.facts.filter((f) => f.topic && f.value) };
+  whole = { resume: profile.resume, facts: profile.facts.filter((f) => f.topic && f.value), drafts: savedDrafts, decline: $("decline").checked };
   let fields = await scan(frames);
   if (fields.length < 3) await offerAccess();
   if (!fields.length) throw new Error("No form fields found on this page.");
@@ -435,15 +516,14 @@ async function fillForm() {
   const used = new Set(); // facts
   const drafts = [];
   const ask = async (batch) => {
-    const { answers, spent } = await server("/answers", { profile: whole, fields: batch.map(forServer), posting: pageText, spent: cost.dollars });
-    addCost(spent);
+    const answers = await askServer("/answers", batch.map(forServer));
     for (const [i, { category, country }] of answers.entries()) sorted.set(batch[i].id, { category, country });
     for (const [i, answer] of answers.entries()) {
       if (stopped) return;
       for (const id of answer.used) used.add(id);
       done.add(batch[i].id);
       if (answer.status === "draft" && !answer.values.length) drafts.push(batch[i]);
-      else await useAnswer(batch[i], answer, whole);
+      else await useAnswer(batch[i], answer);
     }
   };
 
@@ -452,8 +532,9 @@ async function fillForm() {
   if (files.length && !stopped) {
     $("progress").textContent = "Attaching your resume…";
     await ask(files);
-    fields = await scan(frames);
   }
+  await fillSections(frames, done);
+  if (!stopped) fields = await scan(frames, done);
 
   // Answers can make new questions appear, so look again a few times.
   for (let round = 0; round < 3 && !stopped; round++) {
@@ -469,7 +550,13 @@ async function fillForm() {
       $("progress").textContent = `Answering questions ${i + 1} to ${Math.min(i + limits.questions, open.length)} of ${open.length}…`;
       await ask(open.slice(i, i + limits.questions));
     }
-    if (!stopped) fields = await scan(frames);
+    if (!stopped) fields = await scan(frames, done);
+  }
+  // Fields that went away, such as the end date of a current job, are not the user's to fill in.
+  const here = new Set((await scan(frames, done, false)).map((f) => f.id));
+  for (const item of document.querySelectorAll("#blank li[data-field]")) {
+    const id = item.dataset.field;
+    if (/:\d+$/.test(id) && !here.has(id) && !item.dataset.checked) dropItem("blank", id);
   }
 
   for (let i = 0; i < drafts.length; i += limits.drafts) {
@@ -479,13 +566,38 @@ async function fillForm() {
       continue;
     }
     $("progress").textContent = `Drafting answers ${i + 1} to ${i + group.length} of ${drafts.length}…`;
-    const { answers, spent } = await server("/draft", { profile: whole, fields: group.map(forServer), posting: pageText, spent: cost.dollars });
-    addCost(spent);
-    for (const [n, answer] of answers.entries()) await enterDraft(group[n], answer);
+    const answers = await askServer("/draft", group.map(forServer));
+    for (const [n, answer] of answers.entries()) await useAnswer(group[n], answer);
   }
-  $("progress").textContent = stopped ? "Stopped." : "Done. Review the form, then submit it yourself.";
+  $("progress").textContent = stopped ? "Stopped." : steps && steps.now < steps.total
+    ? `Done with step ${steps.now} of ${steps.total}. Review it, go to the next page yourself, and click “Fill this form” there.`
+    : "Done. Review the form, then submit it yourself.";
   await noteUse(used).catch(() => {}); // the folder may be out of reach
 }
+
+// ---------- The job description ----------
+// Some sites do not show it next to the form. It is kept until Chrome closes, for this tab only.
+
+const JOB = `job ${tabId}`;
+async function savedJob() {
+  const { [JOB]: job } = await chrome.storage.session.get(JOB);
+  return job;
+}
+async function showJob() {
+  const job = await savedJob();
+  $("job").textContent = job ? `Drafts will fit this job: ${job.title}` : "Is the job described on another page? Open that page and click here first, so that drafts fit the job.";
+  $("read-job").textContent = job ? "Read another job" : "Read this job";
+  $("forget-job").hidden = !job;
+}
+$("read-job").onclick = guard(async () => {
+  await openPage();
+  await page(0, "ready", false);
+  const text = await page(0, "posting");
+  if (text.length < 200) throw new Error("There is no job description on this page.");
+  await chrome.storage.session.set({ [JOB]: { title: text.split("\n")[0].slice(0, 120), text } });
+  await showJob();
+});
+$("forget-job").onclick = guard(async () => { await chrome.storage.session.remove(JOB); await showJob(); });
 
 // The form may be embedded from a job site that the click on the icon does not cover.
 async function offerAccess() {
@@ -516,8 +628,12 @@ $("stop").onclick = () => {
   pending?.abort();
 };
 
-addEventListener("DOMContentLoaded", guard(load)); // facts.js is ready by then
-chrome.storage.local.get({ learn: true }).then(({ learn }) => { $("learn").checked = learn; });
+addEventListener("DOMContentLoaded", guard(async () => { await showJob(); await load(); })); // facts.js is ready by then
+chrome.storage.local.get({ learn: true, decline: true }).then(({ learn, decline }) => {
+  $("learn").checked = learn;
+  $("decline").checked = decline;
+});
+$("decline").onchange = () => chrome.storage.local.set({ decline: $("decline").checked });
 server("/health").then(({ provider, models, cached }) => {
   $("provider").textContent = provider === "openai" ? "Your text is sent to OpenAI. Details are under “Your profile”."
     : "Uses an AI model running on your computer.";
@@ -525,6 +641,7 @@ server("/health").then(({ provider, models, cached }) => {
     ? `Your resume, extra facts, form questions and part of the job page are sent to OpenAI (${models.join(", ")}). ` +
       "OpenAI does not train on them unless you opt in, but may keep them for up to 30 days to check for abuse" +
       (cached ? ", and keeps an encrypted form of your profile for up to 24 hours to save cost. " : ". ") +
-      "Private facts and self-identification answers, such as gender or disability, are not sent."
+      "Private facts and self-identification answers, such as gender or disability, are not sent to OpenAI. " +
+      "They do go to the ApplyPorter server while a form is filled in, which does not store them."
     : `Your data goes to an AI model running on your computer (${models[0]}).`;
 }, (err) => say(err.message));

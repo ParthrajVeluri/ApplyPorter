@@ -301,3 +301,52 @@ def test_tidying_up():
              learned(id="e", topic="T-shirt colour", updated=old, source="typed"),
              learned(id="g", topic="Gender", kind="gender"), learned(id="h", topic="Gender", kind="gender")]
     assert fc.tidy(facts) == ([["a", "b"]], ["c"])
+
+
+# ---------- Voluntary questions without a saved answer ----------
+
+def voluntary(resume, label, *options, facts=(), kind="choice", **more):
+    field = ff.Field(id="x", label=label, kind=kind, options=list(options))
+    return ff.answer_fields([field], ff.Profile(resume=resume, facts=list(facts), **more))[0]
+
+
+def test_voluntary_questions_are_declined_by_default(use):
+    model = use()
+    resume = {"contact": {}}
+    for wording in fc.FORM_LABELS["options"]["decline"]:
+        answer = voluntary(resume, "Gender", "Woman", "Man", wording.capitalize())
+        assert (answer.status, answer.values, answer.category, answer.fact) == ("fill", [wording.capitalize()], "demographic", None)
+    for wording in ("I don’t wish to answer", "I decline to self-identify for this survey", "Prefer not to say."):
+        assert voluntary(resume, "Veteran status", "I am a veteran", wording).values == [wording]
+    assert voluntary(resume, "Race (select all)", "Asian", "White", "Decline to answer", kind="choices").values == ["Decline to answer"]
+    assert not model.sent
+
+
+def test_what_is_not_declined(use):
+    model = use()
+    resume, decline = {"contact": {}}, "I prefer not to say"
+    assert voluntary(resume, "Gender", "Woman", "Man", decline, decline=False).status == "blank"
+    assert voluntary(resume, "Gender", "Woman", "Man").status == "blank"
+    assert voluntary(resume, "Gender", "Woman", decline, "Decline to state").status == "blank"  # which one?
+    assert voluntary(resume, "Gender", "Woman", "No answer from me today").status == "blank"
+    assert not model.sent
+    # The user did answer this, so nothing is declined, whether or not the answer fits.
+    woman = fc.Fact(topic="Gender", value="Female", private=True, kind="gender", labels=["woman"])
+    assert voluntary(resume, "Gender", "Male", "Female", decline, facts=[woman]).values == ["Female"]
+    assert voluntary(resume, "Gender", "Man", "Nonbinary", decline, facts=[woman]).status == "blank"
+    # An answer to another question does not stand in the way.
+    assert voluntary(resume, "Veteran status", "I am a veteran", decline, facts=[woman]).values == [decline]
+
+
+def test_only_voluntary_questions_are_declined(monkeypatch):
+    nothing = ff.ModelAnswers(opinion=[], work_permission=[], demographic=[], consent=[], extra=[], answers=[])
+    monkeypatch.setattr(ff, "chat", lambda *_, **__: nothing)
+    for label in ("Which salary band do you expect?", "Do you agree to our terms?"):
+        assert voluntary({"contact": {}}, label, "Yes", "No", "Prefer not to say").status == "blank"
+
+
+def test_questions_that_only_the_model_recognizes_are_declined_too(use):
+    use()
+    options = ("Lefthanded", "Righthanded", "Prefer not to say")
+    assert voluntary({"contact": {}}, "Tell us which group fits you", *options).values == ["Prefer not to say"]
+    assert voluntary({"contact": {}}, "Tell us which group fits you", *options, decline=False).status == "blank"

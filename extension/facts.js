@@ -144,10 +144,30 @@ async function loadFacts() {
       }
     }
     await mergeFacts(mine);
+    await loadNumbers();
   } catch (err) {
     profile.facts = mine;
     throw err;
   }
+}
+
+// ---------- Numbers for comparing facts ----------
+// The server turns questions into numbers to see which are similar. For a long list that takes
+// long, so they are kept next to the facts, on this device only, and sent along.
+
+const NUMBERS = "facts.numbers.json";
+let numbers = {}; // text -> its numbers
+
+async function loadNumbers() {
+  try { numbers = JSON.parse(await (await readFile(NUMBERS)).text()) || {}; } catch { numbers = {}; } // they can be calculated again
+}
+
+async function keepNumbers(fresh) {
+  if (!Object.keys(fresh || {}).length) return;
+  const texts = new Set(profile.facts.flatMap(({ topic, questions }) =>
+    [topic, ...(questions || []), questions?.length ? `${topic} / ${questions[0]}` : topic]));
+  numbers = Object.fromEntries(Object.entries({ ...numbers, ...fresh }).filter(([text]) => texts.has(text)));
+  if (folder) await writeFile(NUMBERS, JSON.stringify(numbers));
 }
 
 // ---------- The list in the panel ----------
@@ -270,7 +290,8 @@ const different = new Set(); // pairs that the user wants to keep apart
 
 $("tidy-start").onclick = guard(async () => {
   const facts = profile.facts.map(({ value, values, previous, labels, ...rest }) => ({ ...rest, value: "" })); // answers are not needed
-  const { similar, unused } = await server("/tidy", { facts }, true);
+  const { similar, unused, numbers: fresh } = await server("/tidy", { facts, numbers }, true);
+  await keepNumbers(fresh);
   const items = [];
   const find = (id) => profile.facts.find((f) => f.id === id);
   const add = (text, actions) => {
@@ -344,7 +365,8 @@ async function handleWaiting() {
   waiting = [];
   $("learn-problem").hidden = true;
   try {
-    const { changes } = await server("/learn", { facts: profile.facts, observations: group }, true);
+    const { changes, numbers: fresh } = await server("/learn", { facts: profile.facts, observations: group, numbers }, true);
+    await keepNumbers(fresh);
     while (changes.length) {
       const seen = group.find((o) => o.id === changes[0].observation);
       await applyChange(seen, changes[0]);

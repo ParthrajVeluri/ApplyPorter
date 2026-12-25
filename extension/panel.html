@@ -54,9 +54,15 @@
     <p class="hint">Some sites upload it to the company as soon as it is attached, before you submit.</p>
     <label><input id="learn" type="checkbox" checked> Learn from my answers</label>
     <p class="hint">Remembers what you fill in yourself after you click the button, for the next form. This is free and needs no AI.</p>
+    <label><input id="decline" type="checkbox" checked> Choose “prefer not to answer” for voluntary questions I have not answered</label>
+    <p class="hint">Such as gender, ethnicity, veteran status and disability. An answer you saved as an extra fact is used first.</p>
+    <p id="job" class="hint"></p>
+    <button id="read-job">Read this job</button>
+    <button id="forget-job" hidden>Forget it</button>
     <button id="fill" class="main">Fill this form</button>
     <button id="stop" hidden>Stop</button>
     <button id="allow" hidden></button>
+    <p id="warnings" role="status" hidden></p>
     <p id="progress" role="status"></p>
     <p id="cost" class="hint" hidden></p>
   </section>
@@ -70,7 +76,7 @@
   <section id="results" hidden>
     <p class="hint">Check everything before you submit. ApplyPorter never submits for you.</p>
     <div id="draft" hidden><h2>Drafts to review</h2>
-      <p class="hint">Written by AI from your profile. It can still get things wrong, so read each one.</p>
+      <p class="hint">Written by AI from your profile. Marked sentences may be made up. The check does not find every mistake, so read each draft in full, also those without a mark.</p>
       <ul></ul></div>
     <div id="blank" hidden><h2>Left for you</h2><ul></ul></div>
     <div id="filled" hidden><h2>Filled in</h2><ul></ul></div>
@@ -104,7 +110,9 @@
     <option>Pronouns</option>
     <option>What I am looking for in my next job</option>
   </datalist>
+  <script src="config.js"></script>
   <script src="panel.js"></script>
   <script src="facts.js"></script>
+  <script src="drafts.js"></script>
 </body>
 </html>

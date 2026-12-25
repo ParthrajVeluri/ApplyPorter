@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Data Coordinator - Example Ltd</title>
+<!-- A mock of a multi-page Workday application, for testing only. Built from what is publicly known
+about Workday's pages, not from a real one. Serve it with: python3 -m http.server -d tests
+Everything entered is in window.saved, and presses on the navigation buttons are counted. -->
+<style>
+body{font:15px system-ui,sans-serif;margin:0;color:#333;background:#f4f5f7} header{background:#0b4f8a;color:#fff;padding:12px 24px}
+main{max-width:720px;margin:20px auto;background:#fff;padding:20px 28px;border-radius:6px} ol{display:flex;gap:10px;list-style:none;padding:0;font-size:12px}
+ol li{flex:1;border-top:3px solid #ccc;padding-top:4px} ol li[data-automation-id=progressBarActiveStep]{border-color:#0b4f8a;font-weight:700}
+.f{margin:14px 0} .f>label,.f>legend{display:block;font-weight:600;margin-bottom:4px} input:not([type]),input[type=text],textarea{width:320px;padding:6px;border:1px solid #888}
+textarea{width:95%;height:110px} button{padding:7px 14px} .drop{min-width:240px;text-align:left} [role=listbox].pop{position:absolute;z-index:9;background:#fff;border:1px solid #888;margin:0;padding:0;max-height:200px;overflow:auto;width:260px}
+[role=option]{list-style:none;padding:5px 8px;cursor:pointer} [role=option]:hover{background:#e6f0fa} .chip{display:inline-block;background:#e6f0fa;padding:3px 8px;margin:2px;border-radius:4px}
+fieldset,.panel{border:1px solid #ddd;margin:12px 0;padding:10px 14px} .error{color:#b00020} .req{color:#b00020}
+.date{display:inline-flex;gap:10px;border:1px solid #888;padding:6px;border-radius:4px}.date>div:first-child{display:flex;gap:4px}
+.part{position:relative}.part input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;border:0}.part:focus-within{background:#cde}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)} fieldset .date+div,fieldset{border:0}
+</style></head>
+<body><header>Example Ltd Careers (mock Workday, for testing)</header><main id="main" aria-live="off"></main>
+<script>
+const STEPS = ["My Information", "My Experience", "Application Questions 1 of 2", "Application Questions 2 of 2", "Voluntary Disclosures", "Self Identify", "Review"];
+window.saved = {}; window.pressed = { next: 0, back: 0, submit: 0 }; window.untrusted = [];
+let step = -1, live = {}, popups = 0;
+const slow = Number(new URLSearchParams(location.search).get("slow") ?? 300);
+const waiting = Number(new URLSearchParams(location.search).get("open") ?? 0);
+const menuDelay = Number(new URLSearchParams(location.search).get("menu") ?? 60);
+const $el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const esc = (s) => String(s).replace(/[&<"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", '"': "&quot;" })[c]);
+let uid = 0;
+const star = (r) => r ? '<span class="req">*</span>' : "";
+
+// Every field is { node, get, set, required, label }. React-like: values live in the state, not in the page.
+function text(label, key, { required, area, max } = {}) {
+  const id = `input-${++uid}`;
+  const node = $el(`<div class="f" data-automation-id="formField-${key}"><label for="${id}">${esc(label)}${star(required)}</label>${area ? `<textarea id="${id}" ${max ? `maxlength="${max}"` : ""}></textarea>` : `<input id="${id}" type="text">`}</div>`);
+  const input = node.querySelector("input,textarea"); let value = "";
+  input.addEventListener("input", () => { value = input.value; });
+  input.addEventListener("blur", () => { input.value = value; });
+  return { node, label, required, get: () => value, set: (v) => { value = v || ""; input.value = value; } };
+}
+function dropdown(label, key, options, { required, change } = {}) {
+  const id = `input-${++uid}`;
+  const node = $el(`<div class="f" data-automation-id="formField-${key}"><label for="${id}">${esc(label)}${star(required)}</label>
+    <button type="button" id="${id}" class="drop" aria-haspopup="listbox" aria-expanded="false" value="" aria-label="${esc(label)} Select One${required ? " Required" : ""}">Select One</button></div>`);
+  const button = node.querySelector("button"); let value = "", list = null;
+  const close = () => { list?.remove(); list = null; button.setAttribute("aria-expanded", "false"); button.removeAttribute("aria-controls"); };
+  const pick = (o) => { value = o; button.value = o ? `id-${options.indexOf(o)}` : ""; button.textContent = o || "Select One"; close(); change?.(o); };
+  button.onclick = () => {
+    if (list) return close();
+    button.setAttribute("aria-expanded", "true");
+    setTimeout(() => { // the list is added at the end of the page, a moment later
+      list = $el(`<ul role="listbox" class="pop" id="pop-${++popups}"></ul>`);
+      for (const o of ["Select One", ...options]) { const li = $el(`<li role="option" aria-selected="${o === value}">${esc(o)}</li>`); li.onclick = () => pick(o === "Select One" ? "" : o); list.append(li); }
+      const at = button.getBoundingClientRect(); list.style.top = `${at.bottom + scrollY}px`; list.style.left = `${at.left}px`;
+      button.setAttribute("aria-controls", list.id); document.body.append(list);
+    }, menuDelay);
+  };
+  button.onkeydown = (e) => { if (e.key === "Escape") close(); };
+  return { node, label, required, get: () => value, set: (v) => { value = v || ""; button.value = value ? "id" : ""; button.textContent = value || "Select One"; } };
+}
+function radios(label, key, options, { required } = {}) {
+  const name = `radio-${++uid}`;
+  const node = $el(`<fieldset class="f"><legend>${esc(label)}${star(required)}</legend>${options.map((o, i) => `<div><input type="radio" name="${name}" id="${name}-${i}" value="${i}"><label for="${name}-${i}">${esc(o)}</label></div>`).join("")}</fieldset>`);
+  const all = [...node.querySelectorAll("input")];
+  return { node, label, required, get: () => options[all.findIndex((r) => r.checked)] || "", set: (v) => { const i = options.indexOf(v); if (i >= 0) all[i].checked = true; } };
+}
+function check(label, key, { required, change } = {}) {
+  const id = `input-${++uid}`;
+  const node = $el(`<div class="f"><input type="checkbox" id="${id}"><label for="${id}" style="display:inline">${esc(label)}${star(required)}</label></div>`);
+  const box = node.querySelector("input"); box.onchange = () => change?.(box.checked);
+  return { node, label, required, get: () => box.checked, set: (v) => { box.checked = !!v; change?.(!!v); } };
+}
+// Like Workday's: the boxes are invisible, with the text above them. They only take keys, and
+// what is written into them in another way is undone. The names of the boxes announce the value.
+// A date is stored when the focus leaves all of its boxes. An incomplete one is an error then.
+window.halfDates = [];
+function date(label, key, parts, { required } = {}) { // parts such as ["Month", "Year"]
+  const id = `${key}-${++uid}`, masks = { Month: "MM", Day: "DD", Year: "YYYY" }, most = { Month: 12, Day: 31, Year: 9999 };
+  const node = $el(`<div class="f" data-automation-id="formField-${key}"><fieldset><legend><label><span>${esc(label)}${required ? '<abbr aria-hidden="true">*</abbr>' : ""}</span></label></legend>
+    <div aria-hidden="true" id="hiddenDateValueId-${id}" class="unseen"></div>
+    <div id="${id}" aria-labelledby="hiddenDateValueId-${id}" role="group" data-automation-id="dateInputWrapper" class="date"><div tabindex="-1">${parts.map((p) =>
+    `<div class="part" id="${id}-dateSection${p}"><div aria-hidden="true" data-automation-id="dateSection${p}-display">${masks[p]}</div><input role="spinbutton" aria-label="${p}" aria-valuemin="1" aria-valuemax="${most[p]}" aria-valuetext="${masks[p]}" aria-required="${!!required}" data-automation-id="dateSection${p}-input" value=""></div>`).join("<div>/</div>")}</div>
+    <div aria-label="Calendar" data-automation-id="dateIcon" role="button" tabindex="0">&#128197;</div></div><div hidden id="helpText-${id}">use right and left arrows to navigate spin buttons</div></fieldset></div>`);
+  const all = [...node.querySelectorAll("input")], state = parts.map(() => "");
+  const draw = () => { all.forEach((box, i) => { box.value = state[i]; const p = parts[i];
+      node.querySelector(`[data-automation-id=dateSection${p}-display]`).textContent = state[i] ? state[i].padStart(p === "Year" ? 4 : 2, "0") : masks[p]; });
+    node.querySelector(".unseen").textContent = `current value is ${parts.map((p, i) => state[i] || masks[p]).join("/")}`; };
+  all.forEach((box, i) => { let fresh = true;
+    box.onfocus = () => { fresh = true; };
+    box.onblur = () => { if (state[i] && +state[i] < 1) state[i] = ""; draw(); };
+    box.oninput = draw; box.onchange = draw; // undone
+    box.onkeydown = (e) => {
+      if (e.key === "Tab") return;
+      e.preventDefault();
+      if (e.key === "Backspace") state[i] = "";
+      else if (/^\d$/.test(e.key)) { const next = (fresh ? "" : state[i]) + e.key; fresh = false; state[i] = +next > most[parts[i]] ? e.key : String(+next);
+        if (next.length >= (parts[i] === "Year" ? 4 : 2) && all[i + 1]) setTimeout(() => all[i + 1].focus()); }
+      draw(); }; });
+  node.querySelector(".date").addEventListener("focusout", (e) => { if (!e.currentTarget.contains(e.relatedTarget) && state.some(Boolean) && !state.every(Boolean)) halfDates.push(`${label}: ${state.join("/")}`); });
+  node.querySelectorAll(".part").forEach((part, i) => { part.onclick = () => all[i].focus(); });
+  draw();
+  const two = (v, i) => parts[i] === "Year" ? v : v.padStart(2, "0");
+  return { node, label, required, get: () => state.every(Boolean) ? state.map(two).join("/") : "", set: (v) => { (v || "").split("/").forEach((x, i) => { state[i] = x ? String(+x) : ""; }); draw(); } };
+}
+function chips(label, key, known, { required, several } = {}) { // searches only after Enter, like Workday
+  const id = `input-${++uid}`; let chosen = [], list = null;
+  const node = $el(`<div class="f" data-automation-id="formField-${key}"><label for="${id}">${esc(label)}${star(required)}</label><div data-automation-id="multiSelectContainer"><div class="chips"></div><input id="${id}" type="text" data-automation-id="searchBox" placeholder="Click to choose, or type and press Enter" autocomplete="off"></div></div>`);
+  const input = node.querySelector("input");
+  const close = () => { list?.remove(); list = null; };
+  const show = () => { node.querySelector(".chips").replaceChildren(...chosen.map((c) => { const chip = $el(`<span class="chip" data-automation-id="selectedItem">${esc(c)}</span>`); chip.onclick = () => { chosen = chosen.filter((x) => x !== c); show(); }; return chip; })); };
+  const open = (asked) => { close();
+    const found = known.filter((k) => k.toLowerCase().includes(asked));
+    list = $el(`<ul role="listbox" class="pop"></ul>`);
+    list.onmousedown = (e) => e.preventDefault(); // keeps the focus, so that a slow click still counts
+    for (const o of found) { const li = $el(`<li role="option">${esc(o)}</li>`); li.onclick = () => { chosen = several ? [...new Set([...chosen, o])] : [o]; input.value = ""; close(); show(); }; list.append(li); }
+    if (!found.length) list.append($el("<li>No Items.</li>"));
+    node.querySelector("[data-automation-id=multiSelectContainer]").append(list); };
+  // A person sees all choices after a click. Simulated events have to search, as the harder case.
+  input.addEventListener("click", (e) => { if (e.isTrusted) open(""); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") return close();
+    if (e.key !== "Enter") return;
+    e.preventDefault(); const asked = input.value.trim().toLowerCase();
+    setTimeout(() => open(asked || (e.isTrusted ? "" : "\0")), 200);
+  });
+  // Text that a person typed is not lost: a match is chosen, and anything else stays, with a note.
+  let typed = false; const note = $el('<div class="error"></div>'); node.append(note);
+  input.addEventListener("input", (e) => { typed = e.isTrusted && !!e.data; note.textContent = ""; });
+  input.addEventListener("blur", () => setTimeout(() => {
+    const text = input.value.trim().toLowerCase(), near = known.filter((k) => k.toLowerCase().includes(text));
+    const match = known.find((k) => k.toLowerCase() === text) || near.length === 1 && near[0];
+    close();
+    if (typed && text && !match) { note.textContent = `Not on the list. Choose one of: ${known.join(", ")}`; return; }
+    if (typed && text) { chosen = several ? [...new Set([...chosen, match])] : [match]; show(); }
+    input.value = ""; typed = false;
+  }, 150));
+  return { node, label, required, get: () => several ? [...chosen] : chosen[0] || "", set: (v) => { chosen = [].concat(v || []); show(); } };
+}
+function file(label, key) {
+  const node = $el(`<div class="f" role="group" aria-labelledby="f-${++uid}"><h3 id="f-${uid}">${esc(label)}</h3><button type="button" data-automation-id="select-files">Select files</button><input type="file" data-automation-id="file-upload-input-ref" style="display:none"><span></span></div>`);
+  const input = node.querySelector("input"); let name = "";
+  input.onchange = () => { name = input.files[0]?.name || ""; node.querySelector("span").textContent = name; };
+  return { node, label, get: () => name, set: (v) => { name = v || ""; node.querySelector("span").textContent = name; } };
+}
+const SCHOOLS = ["Testland University", "University of Testland", "Mockland College", "Other / Not Listed", ...(new URLSearchParams(location.search).get("schools") || "").split("|").filter(Boolean)];
+const DEGREES = ["High School Diploma", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "Doctorate", "Graduate Certificate"];
+function rows(title, key, make) { // "Work Experience" with an "Add" button; each entry has fields of its own
+  const node = $el(`<div class="panel" role="group" aria-labelledby="s-${++uid}"><h3 id="s-${uid}">${title}</h3><div class="rows"></div><button type="button" data-automation-id="add-button">Add</button></div>`);
+  const button = node.querySelector("button"); let all = [];
+  const add = (values) => { const parts = make(); const n = all.length + 1;
+    const box = $el(`<div class="panel" role="group" aria-labelledby="r-${++uid}"><h4 id="r-${uid}">${title} ${n}</h4></div>`); const remove = $el('<button type="button">Delete</button>');
+    remove.onclick = () => { all = all.filter((r) => r.box !== box); box.remove(); }; box.append(remove, ...Object.values(parts).map((p) => p.node)); node.querySelector(".rows").append(box);
+    all.push({ box, parts }); button.textContent = "Add Another"; if (values) for (const k in values) parts[k].set(values[k]); };
+  button.onclick = () => setTimeout(add, 120);
+  if (make === job || make === school) for (let i = 0; i < waiting; i++) add(); // ?open=2: empty ones are there already
+  return { node, label: title, get: () => all.map((r) => Object.fromEntries(Object.entries(r.parts).map(([k, p]) => [k, r.box.contains(p.node) ? p.get() : ""]))),
+    set: (v) => { for (const r of all) r.box.remove(); all = []; (v || []).forEach(add); }, missing: () => all.flatMap((r) => Object.values(r.parts).filter((p) => p.required && r.box.contains(p.node) && !p.get().length).map((p) => `${title}: ${p.label}`)) };
+}
+const job = () => { const p = { title: text("Job Title", "jobTitle", { required: true }), company: text("Company", "company", { required: true }), location: text("Location", "location"),
+  now: check("I currently work here", "currentlyWorkHere", { change: (on) => { if (on) p.to.node.remove(); else p.from.node.after(p.to.node); } }),
+  from: date("From", "startDate", ["Month", "Year"], { required: true }), to: date("To", "endDate", ["Month", "Year"], { required: true }), text: text("Role Description", "roleDescription", { area: true }) }; return p; };
+const school = () => ({ school: chips("School or University", "school", SCHOOLS, { required: true }), degree: dropdown("Degree", "degree", DEGREES, { required: true }), field: text("Field of Study", "fieldOfStudy"),
+  gpa: text("Overall Result (GPA)", "gradeAverage"), from: date("From", "firstYearAttended", ["Year"]), to: date("To (Actual or Expected)", "lastYearAttended", ["Year"]) });
+
+const PAGES = [
+  () => ({ source: chips("How Did You Hear About Us?", "source", ["Job board", "LinkedIn", "Friend", "Company website", "Other"], { required: true }),
+    previous: radios("Have you previously worked for Example Ltd?", "previousWorker", ["Yes", "No"], { required: true }),
+    country: dropdown("Country", "country", ["Testland", "Mockland"], { required: true }), first: text("First Name", "legalNameSection_firstName", { required: true }),
+    last: text("Last Name", "legalNameSection_lastName", { required: true }), preferred: check("I have a preferred name", "preferredCheckbox"),
+    address: text("Address Line 1", "addressSection_addressLine1"), city: text("City", "addressSection_city"), postal: text("Postal Code", "addressSection_postalCode"),
+    email: text("Email Address", "email", { required: true }), device: dropdown("Phone Device Type", "phone-device-type", ["Home", "Mobile", "Work"], { required: true }),
+    code: chips("Country Phone Code", "country-phone-code", ["Testland (+999)"], { required: true }), phone: text("Phone Number", "phone-number", { required: true }), ext: text("Phone Extension", "phone-extension") }),
+  () => ({ jobs: rows("Work Experience", "workExperience", job), schools: rows("Education", "education", school),
+    languages: rows("Languages", "languages", () => ({ language: dropdown("Language", "language", ["Testish", "Mocklandic"]) })),
+    skills: chips("Type to Add Skills", "skills", ["Python", "SQL", "Excel", "Bus driving", "Food safety"], { several: true }), resume: file("Resume/CV", "resume"),
+    sites: rows("Websites", "websites", () => ({ url: text("URL", "webAddress", { required: true }) })) }),
+  () => { const p = { allowed: dropdown("Are you legally authorized to work in Testland?", "q1", ["Yes", "No"], { required: true, change: (v) => { if (v === "Yes") p.allowed.node.after(p.permit.node); else p.permit.node.remove(); } }),
+      permit: text("Name of your permit", "q1b"), sponsor: dropdown("Will you now or in the future require sponsorship?", "q2", ["Yes", "No"], { required: true }),
+      notice: text("Notice period", "q3"), salary: text("What are your salary expectations?", "q4") }; p.permit.later = true; return p; },
+  () => ({ why: text("Why do you want to work at Example Ltd?", "q5", { area: true, required: true }), project: text("Tell us about a project you are proud of.", "q6", { area: true, max: 2000 }),
+    ai: text("Did you use AI to write any part of this application? Please explain.", "q7", { area: true }) }),
+  () => ({ gender: dropdown("Gender", "gender", ["Male", "Female", "Decline To Self Identify"]), race: dropdown("Ethnicity", "ethnicity", ["Asian (Testland)", "White (Testland)", "I do not wish to answer"]),
+    veteran: dropdown("Veteran Status", "veteranStatus", ["I am a protected veteran", "I am not a protected veteran"]),
+    terms: check("Yes, I have read and consent to the terms and conditions", "agreementCheckbox", { required: true }) }),
+  () => ({ name: text("Name", "name", { required: true }), date: date("Date", "dateSignedOn", ["Month", "Day", "Year"], { required: true }),
+    disability: radios("Please check one of the boxes below:", "disabilityStatus", ["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"], { required: true }) }),
+];
+function render() {
+  document.querySelectorAll("body > .pop").forEach((p) => p.remove());
+  if (step < 0) {
+    main.innerHTML = `<h1 data-automation-id="jobPostingHeader">Data Coordinator</h1><p>Example Ltd · Sampleville, Testland</p><div data-automation-id="jobPostingDescription"><h3>About us</h3><p>Example Ltd plans bus routes for small towns.</p>
+      <h3>What you will do</h3><ul><li>Clean and combine data about passengers and timetables</li><li>Build forecasts of how many people take each bus</li><li>Explain the results to planners and drivers</li></ul>
+      <h3>Requirements</h3><ul><li>Experience with data analysis in Python or a similar language</li><li>Clear communication with people from other fields</li></ul></div><button id="apply">Apply Manually</button>`;
+    apply.onclick = () => go(0); return;
+  }
+  main.innerHTML = '<div aria-busy="true">Loading…</div>'; // slow to load, and built again each time
+  setTimeout(() => {
+    const list = STEPS.map((s, i) => `<li data-automation-id="progressBar${i === step ? "Active" : i < step ? "Completed" : "Inactive"}Step">${s}</li>`).join("");
+    main.innerHTML = `<ol data-automation-id="progressBar">${list}</ol><h2>${STEPS[step]}</h2><p class="error" role="alert"></p>`;
+    live = PAGES[step]?.() || {};
+    for (const [k, f] of Object.entries(live)) if (!f.later) main.append(f.node);
+    const old = saved[STEPS[step]]; if (old) for (const k in live) live[k].set(old[k]);
+    if (step === 0 && !old) { live.country.set("Testland"); live.code.set("Testland (+999)"); } // Workday knows these from the job
+    if (step === 6) main.append($el(`<pre>${esc(JSON.stringify(saved, null, 1))}</pre>`));
+    const back = $el('<button data-automation-id="bottom-navigation-previous-button">Back</button>'), next = $el(`<button data-automation-id="bottom-navigation-next-button">${step === 6 ? "Submit" : "Save and Continue"}</button>`);
+    back.onclick = () => { pressed.back++; store(); go(step - 1); };
+    next.onclick = (e) => { if (!e.isTrusted) untrusted.push(next.textContent);
+      if (step === 6) { pressed.submit++; main.innerHTML = "<h2>Application submitted (mock)</h2>"; return; }
+      pressed.next++; const missing = Object.values(live).flatMap((f) => f.missing ? f.missing() : f.required && !(f.get()?.length ?? f.get()) ? [f.label] : []);
+      if (missing.length) { main.querySelector(".error").textContent = `Errors found: ${missing.join("; ")}`; main.querySelector(".error").scrollIntoView({ block: "center" }); return; }
+      store(); go(step + 1); };
+    main.append(back, next);
+  }, slow);
+}
+const store = () => { saved[STEPS[step]] = Object.fromEntries(Object.entries(live).map(([k, f]) => [k, f.get()])); };
+const current = () => Object.fromEntries(Object.entries(live).map(([k, f]) => [k, f.get()]));
+function go(to) { step = to; history.pushState({}, "", location.pathname + location.search + (to < 0 ? "" : "#apply")); render(); }
+render();
+</script></body></html>
