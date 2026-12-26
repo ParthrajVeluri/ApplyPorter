@@ -8,6 +8,7 @@ python-dotenv
 babel
 python-stdnum
 pycountry
+py3langid
 # Login and the list of applications
 postgrest
 httpx
@@ -21,3 +22,4 @@ tokenizers<1
 # Tests
 pytest
 playwright
+fonttools

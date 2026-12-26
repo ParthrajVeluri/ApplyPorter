@@ -25,12 +25,20 @@ def file_purpose(label):
     return same[0] if same else similar.clear_kind(label, "file_examples")
 
 
-def answer_files(fields):
-    """Which file fields get the resume."""
+def asks_for_letter(field):
+    """Whether a field is for a cover letter: a file, or a text that is written in the form."""
+    if field.kind == "file":
+        return file_purpose(field.label) == "cover_letter"
+    return field.kind == "textarea" and mentions(field.label, LABELS["file_examples"]["cover_letter"])
+
+
+def answer_files(fields, letter=False):
+    """Which file fields get the resume, and which the cover letter if there is one."""
     similar.load()
     reasons = {"autofill": "Optional autofill tool of the site; not needed",
-               "cover_letter": "Cover letters are not written yet; attach your own if you have one"}
+               "cover_letter": "Click “Tailor resume” to get a cover letter, or attach your own"}
     return [Answer(id=f.id, status="attach") if (wants := file_purpose(f.label)) == "resume" else
+            Answer(id=f.id, status="attach", values=["letter"]) if letter and wants == "cover_letter" else
             Answer(id=f.id, status="blank", reason=reasons.get(
                 wants, "Not a resume field; please attach the file yourself"))
             for f in fields]

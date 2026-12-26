@@ -20,9 +20,13 @@ On your computer both run in Docker.
 | `pages/` | One file for each page |
 | `components/` | The table, the board, the details and the forms |
 | `components/ui/` | Made by [shadcn/ui](https://ui.shadcn.com). Add one with `npx shadcn@latest add <name>` |
-| `components/profile/` | The resume editor, the facts and tidying up |
+| `components/profile/` | The resume editor, the facts, tidying up, the reference files and the knowledge base |
+| `components/documents/` | The statements of a resume, the match with the job, the cover letter and the preview |
+| `lib/documents/` | Tailored resumes: `store.ts` keeps them, `layout.ts` says what stands where, and `pdf.tsx`, `word.ts` and `fonts.ts` make the files |
 | `lib/auth.ts` | The login |
 | `lib/profile.ts` | The resume and facts, in the user's folder or in this tab |
+| `lib/knowledge.ts` | The reference files, and `knowledge.json` with what was read from them |
+| `lib/session.ts` | What this tab keeps if there is no folder |
 | `lib/api.ts` | Asks our server. Changes show at once, and are taken back if the server refuses them |
 | `lib/api-types.d.ts` | Made by `npm run types`. Do not edit it |
 | `index.css` | Colours and the font, the same as in the extension's `panel.css` |
@@ -53,6 +57,28 @@ the code in [extension/shared/](../extension/shared/), so a rule for the files i
   extension ask first, as that replaces the corrections.
 - Changes to the resume are saved with a button, changes to facts at once.
 - Parts of `resume.json` that the editor does not show are kept.
+
+## Tailored resumes
+
+[What happens from the click to the form](how-it-works.md#a-tailored-resume-step-by-step) is explained elsewhere. For
+changes, this is good to know:
+
+- **PDF and Word come from the same list of blocks**, `resumeBlocks()` in `layout.ts`. Change the content there and the look
+  in `pdf.tsx` and `word.ts`. Both are one column of real text under ordinary headings, which application systems can read.
+- **The page is filled by itself**, once, in `fill()`: the least useful statements go until it fits, or more are added while
+  there is room. A job never disappears, nor its best statement. After that, only the user changes it.
+- **No space is left empty.** `fit()` takes the largest letters that fit, and shares out what is left between the lines, so the last
+  one ends at the lower margin. There is a limit, `airy()`: a resume with very little in it ends earlier. The size changes in half
+  points only, as in Word.
+- **Fonts.** The PDF uses Carlito, which is as wide as the Calibri of the Word file, so both end their lines at the same
+  words. Letters that it lacks are named on the page; Word shows them.
+- **Line heights in Word are exact.** Without that, Word makes a line higher than the PDF does, and the page overflows. Its
+  lower margin is one line smaller than in the PDF, in case Word breaks a line at another word.
+- **After saving**, the server reads the file back and the page names what a program would not find in it.
+- **Older documents.** `store.ts` gives each document a version. One that it does not know is left untouched, and the page
+  offers to tailor again.
+- **The extension talks to the portal** only from the addresses under `externally_connectable` in its
+  `manifest.json`. Change that when the portal moves to another address.
 
 ## The database
 

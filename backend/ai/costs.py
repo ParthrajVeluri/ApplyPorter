@@ -5,6 +5,7 @@ LimitReached, and the caller asks for less. docs/ai-and-costs.md explains the nu
 """
 import hashlib
 import json
+import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -36,10 +37,12 @@ class Spending:
     """What one page has cost so far, and what it may cost."""
     calls: int = 0
     dollars: float = 0.0
+    held: float = 0.0  # dollars that calls still running may cost at most
     tokens_in: int = 0
     tokens_reused: int = 0  # the part of tokens_in that came from OpenAI's cache
     tokens_out: int = 0
     limited: bool = False  # filling in a page is, reading a resume is not
+    most: float | None = None  # cents, if the limit does not depend on the page
     # The rest is about the whole page, which can take more than one request.
     before: float = 0.0  # dollars that the page cost in earlier requests
     questions: int = 0  # factual questions that the model got
@@ -53,16 +56,19 @@ class Spending:
         config = settings()["openai"]
         if not self.limited or provider() != "openai" or not config["max_cents"]:
             return None
+        if self.most is not None:
+            return self.most / 100
         return min(config["max_cents"], config["cents_per_page"] + config["cents_per_question"] *
                    self.questions + config["cents_per_draft"] * self.drafts) / 100
 
     @property
     def left(self):
         """The dollars that may still be spent on the page, or None if there is no limit."""
-        return None if self.limit is None else self.limit - self.before - self.dollars
+        return None if self.limit is None else self.limit - self.before - self.dollars - self.held
 
 
 _spending = ContextVar("spending", default=None)  # of the request that is being answered
+_counting = threading.Lock()  # some calls run at the same time
 _saved = {}  # hash of a shared part -> until when OpenAI has it ready for reuse
 
 
@@ -146,6 +152,24 @@ def allowed_output(text_cost, out_price, output):
     return min(output, allowed)
 
 
+@contextmanager
+def reserved(text_cost, out_price, output):
+    """Set aside the most that a call can cost while it runs, so that calls at the same time stay within
+    the limit together. Gives the tokens that the answer may take."""
+    total = _spending.get()
+    with _counting:
+        output = allowed_output(text_cost, out_price, output)
+        most = text_cost + output * out_price
+        if total:
+            total.held += most
+    try:
+        yield output
+    finally:
+        if total:
+            with _counting:
+                total.held -= most
+
+
 def count(usage, price):
     """Add a finished call to the Spending of the request."""
     total = _spending.get()
@@ -155,11 +179,12 @@ def count(usage, price):
     reused = getattr(details, "cached_tokens", 0) or 0
     saved = getattr(details, "cache_write_tokens", 0) or 0
     amounts = (usage.input_tokens - reused - saved, saved, reused, usage.output_tokens)
-    total.calls += 1
-    total.dollars += sum(a * p for a, p in zip(amounts, price)) / 1e6
-    total.tokens_in += usage.input_tokens
-    total.tokens_reused += reused
-    total.tokens_out += usage.output_tokens
+    with _counting:
+        total.calls += 1
+        total.dollars += sum(a * p for a, p in zip(amounts, price)) / 1e6
+        total.tokens_in += usage.input_tokens
+        total.tokens_reused += reused
+        total.tokens_out += usage.output_tokens
 
 
 def note_reuse(usage, key):

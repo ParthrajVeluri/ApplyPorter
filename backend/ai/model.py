@@ -25,7 +25,7 @@ OLLAMA_CONTEXT = 8192  # the same for every call, because Ollama reloads the mod
 REASONING_ROOM = {"none": 0, "low": 2000, "medium": 6000, "high": 16000}
 
 
-def chat(task, data, answer_type, output, *, shared=()):
+def chat(task, data, answer_type, output, *, shared=(), effort=None):
     """Return an answer shaped like the pydantic class answer_type.
 
     task     instructions for this kind of question; "" if they are the rules in shared
@@ -33,9 +33,10 @@ def chat(task, data, answer_type, output, *, shared=()):
     output   the most tokens the answer may take
     shared   rules followed by profile texts, the same for many calls. They always come
              first and unchanged, so that the model can reuse what it already read.
+    effort   how much the model thinks first, if not as the settings say: "low" for a judgement
     """
     call = (task, data, answer_type, output, shared)
-    reply = ask_openai(*call) if provider() == "openai" else ask_ollama(*call)
+    reply = ask_openai(*call, effort) if provider() == "openai" else ask_ollama(*call)
     try:
         return answer_type.model_validate_json(reply)
     except ValidationError:
@@ -77,25 +78,26 @@ def openai_input(task, data, answer_type, shared, save):
     return [*messages, form, {"role": "developer", "content": task}, {"role": "user", "content": data}]
 
 
-def ask_openai(task, data, answer_type, output, shared):
+def ask_openai(task, data, answer_type, output, shared, effort=None):
     """Ask OpenAI and return its reply as JSON text."""
     config = settings()["openai"]
+    effort = effort or config["reasoning"]
     text_cost, out_price, key = costs.estimate(task, data, answer_type, shared)
-    output = costs.allowed_output(text_cost, out_price, output + REASONING_ROOM[config["reasoning"]])
     cache_options = {"mode": "explicit"}  # save nothing except what is marked
     if config["cache"] != "off":
         cache_options["ttl"] = config["cache"]
-    try:
-        response = openai_client().responses.create(
-            model=OPENAI_MODEL, input=openai_input(task, data, answer_type, shared, costs.reuses()),
-            reasoning={"effort": config["reasoning"]}, max_output_tokens=output,
-            store=False, extra_body={"prompt_cache_options": cache_options},
-            **({"service_tier": "flex"} if config["flex"] == "yes" else {}))
-    except openai.OpenAIError as err:
-        raise explain(err) from None
-    if response.usage:
-        costs.count(response.usage, costs.prices(response.service_tier))
-        costs.note_reuse(response.usage, key)
+    with costs.reserved(text_cost, out_price, output + REASONING_ROOM[effort]) as most:
+        try:
+            response = openai_client().responses.create(
+                model=OPENAI_MODEL, input=openai_input(task, data, answer_type, shared, costs.reuses()),
+                reasoning={"effort": effort}, max_output_tokens=most,
+                store=False, extra_body={"prompt_cache_options": cache_options},
+                **({"service_tier": "flex"} if config["flex"] == "yes" else {}))
+        except openai.OpenAIError as err:
+            raise explain(err) from None
+        if response.usage:
+            costs.count(response.usage, costs.prices(response.service_tier))
+            costs.note_reuse(response.usage, key)
     return text_of(response, answer_type)
 
 

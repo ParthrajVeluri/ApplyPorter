@@ -87,6 +87,57 @@ class Resume(BaseModel):
     other_sections: Annotated[list[OtherSection], about("only content not recorded above")]
 
 
+# ---------- The knowledge base ----------
+
+
+class FoundEntry(BaseModel):
+    kind: Literal["job", "project", "education", "course", "certificate", "award", "volunteering",
+                  "publication", "other"]
+    name: Annotated[str, about("employer, school, or name of the project, course or award")]
+    role: Annotated[str | None, about("job title, degree or part played")]
+    where: Annotated[str | None, about("place or organization, if it is not the name")]
+    start_date: StartDate
+    end_date: EndDate
+    link: str | None
+    skills: Annotated[list[str], about("tools, methods and skills that the text names for it")]
+    facts: Annotated[list[str], about("each statement about it, complete, in the words of the text")]
+
+
+class Knowledge(BaseModel):
+    entries: list[FoundEntry]
+    other: Annotated[list[str], about("statements about the person that belong to no entry")]
+
+
+# ---------- A resume and a cover letter for one job ----------
+# Short lines of text again, because output costs five times as much as input.
+
+
+class JobTerms(BaseModel):
+    title: str
+    terms: Annotated[list[str], about("must or nice|tool, field or task|term")]
+    conditions: list[str]
+
+
+class JobPlan(BaseModel):
+    terms: Annotated[list[str], about("term|shown, follows or missing|lines")]
+    conditions: Annotated[list[str], about("condition|met, unmet or unclear")]
+    entries: Annotated[list[str], about("entry|number of points")]
+    sections: list[Literal["experience", "projects", "education", "skills", "certifications", "other"]]
+
+
+class Written(BaseModel):
+    skills: Annotated[list[str], about("group: skill, skill")]
+    points: Annotated[list[str], about("entry|lines|result, purpose, scale or none|point")]
+
+
+class Repaired(BaseModel):
+    points: Annotated[list[str], about("point or entry|lines|result, purpose, scale or none|new text")]
+
+
+class Letter(BaseModel):
+    letter: str
+
+
 # ---------- Factual answers and drafts ----------
 # Output costs five times as much as input, so the model answers in short lines of text. Python
 # takes them apart, and a line in the wrong form is simply not used.

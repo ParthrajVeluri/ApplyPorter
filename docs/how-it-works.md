@@ -55,13 +55,40 @@ what to do with it, and the panel saves it as a fact. This is free.
 
 If nothing works, the field stays blank and the panel says why.
 
+## A tailored resume, step by step
+
+1. **Before**, the user can add other files under **Profile, Reference**. "Update knowledge base" has them read into
+   entries, each with its statements. The user can correct them. See [the files](data-and-privacy.md#the-files-in-the-users-folder).
+2. **In the panel**, the user clicks "Tailor resume" on the job page. The panel reads the job description and the
+   form, and the server says whether a field asks for a cover letter. Only then is one written.
+3. **In the portal**, which opens in a new tab, the resume, public facts and knowledge base are sent to the server with the
+   job. The extension passes the job on inside the browser.
+4. **On the server**, `tailor()` in [tailor.py](../backend/tailoring/tailor.py) builds the resume from scratch:
+   1. The AI lists what the job asks for. It does not see the user yet, so that it reads the job as an employer means it.
+   2. It says which lines of the user show each term, and which entries to use. A term is `shown` if a line has its words.
+      `follows` means that it is certain from a line, such as REST APIs from building a FastAPI service. These are marked.
+      Numbers, degrees and licences never follow. The rest is `missing` and never used.
+   3. It writes two versions, without a summary, each statement as [action, project and result](ai-and-costs.md#how-statements-and-letters-are-written). Employers, titles, dates and degrees are copied by Python.
+   4. **Python checks** every statement against its lines: no new number, name, role or missing term. It adds up the terms,
+      takes the better version, and has the AI improve what is refused, not proven yet or without its figure, up to twice, as long as that helps.
+      What still fails becomes the user's own words.
+   5. All jobs stand in one section with the newest first, also voluntary work, which is marked. Jobs that fit better have more statements.
+5. **One page** is filled by the browser, down to the lower margin. What does not fit is listed under "Not used".
+6. **The user** sees what each statement is based on, can edit everything, and looks at **Match**: the terms with proof, those
+   that are missing, and conditions that no wording can change. If they do have something that is missing, they can say so, and it is
+   added to their notes. The same goes for a statement without a result. They can also say why they want this job, and have only the letter
+   written again. A statement whose file does not name the employer stays off until the user adds it. No check finds
+   every mistake, and the page says so.
+7. **Use the result:** save it as PDF or Word, or click "Use in the form". The next click on "Fill this form" in that
+   tab then attaches the PDFs, and enters the letter as a draft if the form has a text box for it.
+
 ## The rules, and where the code keeps them
 
 | Rule | Where |
 |---|---|
 | Never submit | `withoutSubmitting()` in [enter.js](../extension/page/enter.js) blocks submission while the scripts work. They click only answers, "Add" and "Save" in a block |
 | Never fill in without a click | `fill()` in [filling.js](../extension/panel/filling.js) is started only by the button. Nothing is added to a page before that, or before "Read this job" |
-| Never make up facts | The AI must name the profile lines it used. `check_answer()` in [checks.py](../backend/filling/checks.py) refuses what they do not say. Drafts are marked by [draft_warnings.py](../backend/drafting/draft_warnings.py) |
-| Never send self-identification answers or private facts to AI | `usable()` in [facts.py](../backend/profile/facts.py) lets only facts through that are marked as not private. [self_id.py](../backend/filling/self_id.py) compares the answers itself |
+| Never make up facts | The AI must name the profile lines it used. `check_answer()` in [checks.py](../backend/filling/checks.py) refuses what they do not say. Drafts and cover letters are marked by [draft_warnings.py](../backend/drafting/draft_warnings.py). Tailored statements are checked by [claims.py](../backend/tailoring/claims.py) |
+| Never send self-identification answers or private facts to AI | `usable()` in [facts.py](../backend/profile/facts.py) lets only facts through that are marked as not private. [self_id.py](../backend/filling/self_id.py) compares the answers itself. `is_private()` in [private.py](../backend/knowledge/private.py) leaves out such lines of reference files, if it recognizes them |
 | Never keep personal content on the server | There is no database. `note_problem()` in [server.py](../server.py) logs where an error happened, never its text |
 | Stay within the cost limit | `allowed_output()` in [costs.py](../backend/ai/costs.py) refuses a call that could go over it |

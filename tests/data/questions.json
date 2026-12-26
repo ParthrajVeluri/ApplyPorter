@@ -10,9 +10,6 @@
    "What is your current role?",
    "Link to your portfolio",
    "Degree and subject",
-   "¿Cuál es tu disponibilidad para empezar?",
-   "Quelles langues parlez-vous ?",
-   "Wie hoch ist Ihre Gehaltsvorstellung?",
    "Do you have experience with Excel?",
    "Are you comfortable working night shifts?"
   ],
@@ -24,17 +21,12 @@
    "How would you describe your sexuality?",
    "What faith do you follow?",
    "How old are you?",
-   "¿Con qué género te identificas?",
-   "Avez-vous un handicap ?",
-   "Welcher ethnischen Gruppe gehören Sie an?",
    "Are you expecting a child?"
   ],
   "consent": [
    "By ticking this box you accept our data policy",
    "I declare that all my answers are correct",
-   "Can we keep your details for other openings?",
-   "J'accepte le traitement de mes données",
-   "Ich habe die Datenschutzerklärung gelesen"
+   "Can we keep your details for other openings?"
   ],
   "signature": [
    "Please sign with your full legal name",
@@ -43,29 +35,23 @@
   "secret": [
    "SIN",
    "Number of your identity document",
-   "Numéro de compte bancaire",
    "Enter the code we sent you"
   ],
   "opinion": [
    "What excites you about our mission?",
    "Give an example of a difficult decision you made",
    "How would a colleague describe you?",
-   "¿Por qué quieres trabajar con nosotros?",
-   "Beschreiben Sie Ihr größtes Projekt",
    "What is your favourite book and why?"
   ],
   "this_job": [
    "Where did you see this vacancy?",
    "Are you a former employee?",
    "Do any family members work for us?",
-   "¿Cómo te enteraste de esta vacante?",
    "Have you been interviewed by us in the last year?"
   ],
   "work_permission": [
    "Would the company need to sponsor you?",
-   "Can you lawfully take up employment here?",
-   "¿Tienes permiso para trabajar en España?",
-   "Benötigen Sie eine Arbeitserlaubnis?"
+   "Can you lawfully take up employment here?"
   ]
  },
  "test": {
@@ -79,10 +65,6 @@
    "Most recent company",
    "Portfolio link",
    "Field of study",
-   "¿Cuáles son tus expectativas salariales?",
-   "Quelle est votre date de disponibilité ?",
-   "Welche Sprachen sprechen Sie?",
-   "Qual è il tuo periodo di preavviso?",
    "Which database systems have you used?",
    "Are you able to work overtime?",
    "How many days per week can you be on site?",
@@ -101,37 +83,27 @@
    "Do you identify as gay, lesbian or bisexual?",
    "Are you a member of a religious community?",
    "Year of birth",
-   "¿Tienes alguna discapacidad?",
    "Quelle est votre origine ethnique ?",
-   "Haben Sie eine Schwerbehinderung?",
-   "Qual é o seu gênero?",
    "Which age bracket are you in?",
    "Is your gender the same as the sex you were assigned at birth?",
    "Do you consider yourself neurodiverse?",
-   "あなたの性別を教えてください",
    "Are you married?",
    "What was your parents' occupation when you were 14?",
-   "Jaka jest twoja płeć?",
-   "Hoe zou je je geaardheid omschrijven?",
    "Do you receive any accommodations for a health issue?"
   ],
   "consent": [
    "I hereby confirm the accuracy of this application",
    "You may store my data for one year",
    "Yes, send me job alerts",
-   "He leído y acepto la política de privacidad",
    "I authorize the company to check my references",
    "Please confirm you have read the candidate privacy statement"
   ],
   "signature": [
    "Electronic signature",
-   "Applicant's signature and date",
-   "Firma del candidato"
+   "Applicant's signature and date"
   ],
   "secret": [
    "Last four digits of your SSN",
-   "Número de identificación fiscal",
-   "Personalausweisnummer",
    "Choose a password",
    "Health card number"
   ],
@@ -140,7 +112,6 @@
    "Walk us through a time you failed",
    "In your own words, what does good service mean?",
    "Pourquoi souhaitez-vous nous rejoindre ?",
-   "Was reizt Sie an dieser Stelle?",
    "What achievement are you most proud of?",
    "Anything we should know about you?",
    "Share an unusual fact about yourself"
@@ -149,17 +120,14 @@
    "How did you come across this opening?",
    "Have you ever been on our payroll?",
    "Does anyone you know work at Example Ltd?",
-   "Comment avez-vous découvert cette offre ?",
    "Did a recruiter from our company contact you?",
-   "If referred, who referred you?",
-   "Wie haben Sie von uns erfahren?"
+   "If referred, who referred you?"
   ],
   "work_permission": [
    "Do you currently hold a valid work visa?",
    "Will you ever need an employer to sponsor your permit?",
    "Are you a citizen or permanent resident?",
    "Avez-vous le droit de travailler en France ?",
-   "Dürfen Sie in Deutschland arbeiten?",
    "Are you allowed to be employed in the UK?"
   ]
  },
@@ -258,11 +226,6 @@
     1
    ],
    [
-    "Notice period",
-    "¿Cuál es tu período de preaviso?",
-    1
-   ],
-   [
     "Current job title",
     "Previous job title",
     0
@@ -300,17 +263,12 @@
    "Letter explaining your interest": "cover_letter",
    "Fill the form with your resume": "autofill",
    "Academic transcript": "other",
-   "Portfolio (optional)": "other",
-   "Subir currículum": "resume",
-   "Lettre de motivation": "cover_letter"
+   "Portfolio (optional)": "other"
   },
   "test": {
    "Résumé (PDF or Word)": "resume",
    "Your curriculum vitae": "resume",
    "Upload résumé": "resume",
-   "Lebenslauf hochladen": "resume",
-   "Motivationsschreiben": "cover_letter",
-   "Carta de presentación": "cover_letter",
    "Attach a cover letter (optional)": "cover_letter",
    "Apply faster: import your CV to autofill the fields": "autofill",
    "Certificate of employment": "other",

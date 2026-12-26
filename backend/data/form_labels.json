@@ -92,15 +92,7 @@
     "self_identification": {
       "gender": [
         "gender",
-        "sex",
-        "género",
-        "sexo",
-        "genre",
-        "sexe",
-        "geschlecht",
-        "genere",
-        "sesso",
-        "gênero"
+        "sex"
       ],
       "transgender": [
         "transgender",
@@ -117,14 +109,7 @@
         "race",
         "ethnicity",
         "ethnic",
-        "racial",
-        "raza",
-        "etnia",
-        "origen étnico",
-        "ethnie",
-        "origine ethnique",
-        "ethnische herkunft",
-        "raça"
+        "racial"
       ],
       "veteran": [
         "veteran",
@@ -132,31 +117,16 @@
         "protected veteran",
         "military status",
         "armed forces",
-        "veterano",
-        "vétéran",
-        "ancien combattant",
         "reserve forces"
       ],
       "disability": [
         "disability",
         "disabilities",
         "disabled",
-        "discapacidad",
-        "handicap",
-        "handicapé",
-        "behinderung",
-        "schwerbehinderung",
-        "schwerbehindert",
-        "disabilità",
-        "deficiência"
+        "handicap"
       ],
       "sexual_orientation": [
-        "sexual orientation",
-        "orientación sexual",
-        "orientation sexuelle",
-        "sexuelle orientierung",
-        "orientamento sessuale",
-        "orientação sexual"
+        "sexual orientation"
       ],
       "lgbtq": [
         "lgbt",
@@ -166,26 +136,15 @@
       ],
       "pronouns": [
         "pronoun",
-        "pronouns",
-        "pronombres",
-        "pronoms",
-        "pronomen",
-        "pronomi",
-        "pronomes"
+        "pronouns"
       ],
       "other": [
         "religion",
         "religious",
-        "religión",
-        "konfession",
         "age",
         "date of birth",
         "birth date",
         "birthday",
-        "fecha de nacimiento",
-        "date de naissance",
-        "geburtsdatum",
-        "edad",
         "age group",
         "age range",
         "marital status",
@@ -235,33 +194,16 @@
       "card number",
       "cvv",
       "security number",
-      "contraseña",
-      "número de pasaporte",
-      "mot de passe",
-      "numéro de passeport",
-      "numéro de sécurité sociale",
-      "passwort",
-      "reisepassnummer",
-      "ausweisnummer",
-      "sozialversicherungsnummer",
-      "steuer id",
-      "steueridentifikationsnummer",
-      "cpf",
-      "codice fiscale",
-      "número de dni"
+      "cpf"
     ],
     "signature": [
       "signature",
       "sign here",
       "your initials",
       "e signature",
-      "unterschrift",
-      "assinatura",
       "type your full name to sign",
       "date signed",
-      "today s date",
-      "firma del candidato",
-      "firma digital"
+      "today s date"
     ],
     "consent": [
       "i agree",
@@ -277,11 +219,6 @@
       "privacy policy",
       "privacy notice",
       "terms and conditions",
-      "acepto",
-      "j accepte",
-      "ich stimme",
-      "ich akzeptiere",
-      "accetto",
       "subscribe",
       "marketing emails",
       "text messages",
@@ -307,12 +244,7 @@
       "right to work",
       "legally work",
       "legally authorized",
-      "legally authorised",
-      "permiso de trabajo",
-      "permis de travail",
-      "arbeitserlaubnis",
-      "aufenthaltstitel",
-      "autorizado para trabajar"
+      "legally authorised"
     ],
     "this_job": [
       "find out about us",
@@ -326,8 +258,6 @@
       "previously worked for",
       "previously been employed by",
       "relatives",
-      "cómo nos conociste",
-      "comment avez vous entendu",
       "hear about",
       "heard about",
       "hear of us",
@@ -337,9 +267,7 @@
       "date",
       "today s date",
       "date signed",
-      "date of signature",
-      "datum",
-      "fecha"
+      "date of signature"
     ],
     "other_person": [
       "reference",
@@ -352,11 +280,7 @@
       "next of kin",
       "guardian",
       "spouse",
-      "parent",
-      "referencia",
-      "références",
-      "referenzen",
-      "notfall"
+      "parent"
     ],
     "ai_use": [
       "use ai to",
@@ -404,13 +328,7 @@
       "this company",
       "this opportunity",
       "interested in",
-      "excites you",
-      "por qué quieres",
-      "pourquoi souhaitez",
-      "warum möchten",
-      "warum wollen",
-      "warum bewerben",
-      "perché vuoi"
+      "excites you"
     ],
     "motive": [
       "passion",
@@ -444,32 +362,10 @@
       "i believe",
       "enjoy",
       "enjoyed",
-      "apasiona",
-      "apasionado",
-      "encanta",
-      "ilusión",
-      "sueño",
-      "passionné",
-      "passionnée",
       "adore",
-      "rêve",
-      "fasciné",
-      "leidenschaft",
-      "leidenschaftlich",
-      "begeistert",
-      "begeistern",
-      "fasziniert",
-      "traum",
-      "liebe es",
-      "appassionato",
-      "apaixonado",
       "interests me",
       "am interested",
-      "interested in",
-      "me interesa",
-      "m intéresse",
-      "interessiert mich",
-      "mi interessa"
+      "interested in"
     ],
     "job_parts": [
       "responsibilities",
@@ -495,37 +391,7 @@
       "your profile",
       "skills and experience",
       "must have",
-      "nice to have",
-      "funciones",
-      "responsabilidades",
-      "requisitos",
-      "vos missions",
-      "missions",
-      "profil recherché",
-      "deine aufgaben",
-      "ihre aufgaben",
-      "dein profil",
-      "ihr profil",
-      "anforderungen",
-      "responsabilità",
-      "requisiti"
-    ],
-    "german": [
-      "und",
-      "der",
-      "die",
-      "das",
-      "ist",
-      "ich",
-      "mit",
-      "für",
-      "von",
-      "zu",
-      "ein",
-      "eine",
-      "habe",
-      "bei",
-      "auf"
+      "nice to have"
     ],
     "plans": [
       "would",
@@ -536,24 +402,98 @@
       "hope to",
       "plan to",
       "want to",
-      "look forward",
-      "würde",
-      "werde",
-      "möchte",
-      "könnte",
-      "me gustaría",
-      "quiero",
-      "podría",
-      "aportaría",
-      "haría",
-      "j aimerais",
-      "je veux",
-      "pourrais",
-      "souhaite",
-      "vorrei",
-      "potrei",
-      "gostaria",
-      "poderia"
+      "look forward"
+    ],
+    "abbreviation": [
+      "approx",
+      "assoc",
+      "b.a",
+      "b.b.a",
+      "b.ed",
+      "b.eng",
+      "b.s",
+      "b.sc",
+      "co",
+      "corp",
+      "dept",
+      "dr",
+      "e.g",
+      "est",
+      "etc",
+      "ft",
+      "i.e",
+      "inc",
+      "jr",
+      "ltd",
+      "m.a",
+      "m.b.a",
+      "m.ed",
+      "m.eng",
+      "m.s",
+      "m.sc",
+      "mr",
+      "mrs",
+      "ms",
+      "no",
+      "ph.d",
+      "prof",
+      "sr",
+      "st",
+      "u.k",
+      "u.s",
+      "univ",
+      "vs"
+    ],
+    "column": [
+      "category",
+      "comment",
+      "comments",
+      "completed",
+      "date",
+      "dates",
+      "description",
+      "detail",
+      "details",
+      "end",
+      "end date",
+      "issued",
+      "month",
+      "note",
+      "notes",
+      "period",
+      "result",
+      "results",
+      "start",
+      "start date",
+      "status",
+      "summary",
+      "type",
+      "when",
+      "year",
+      "years"
+    ],
+    "linking": [
+      "about",
+      "across",
+      "after",
+      "alongside",
+      "among",
+      "before",
+      "between",
+      "during",
+      "every",
+      "including",
+      "other",
+      "their",
+      "these",
+      "those",
+      "through",
+      "under",
+      "where",
+      "which",
+      "while",
+      "within",
+      "without"
     ],
     "leading": [
       "led",
@@ -570,20 +510,7 @@
       "in charge of",
       "on my own",
       "single handedly",
-      "solely",
-      "dirigí",
-      "lideré",
-      "gestioné",
-      "dirigé",
-      "géré",
-      "geleitet",
-      "leitete",
-      "allein",
-      "gegründet",
-      "diretto",
-      "gestito",
-      "liderei",
-      "gerenciei"
+      "solely"
     ],
     "amounts": [
       "doubled",
@@ -595,14 +522,7 @@
       "dozens",
       "hundreds",
       "thousands",
-      "millions",
-      "dupliqué",
-      "duplicó",
-      "doublé",
-      "verdoppelt",
-      "halbiert",
-      "raddoppiato",
-      "dobrou"
+      "millions"
     ],
     "number_words": [
       "two",
@@ -618,53 +538,40 @@
       "twelve",
       "fifteen",
       "twenty",
-      "thirty",
-      "dos",
-      "tres",
-      "cuatro",
-      "cinco",
-      "seis",
-      "siete",
-      "ocho",
-      "nueve",
-      "diez",
-      "deux",
-      "trois",
-      "quatre",
-      "cinq",
-      "sept",
-      "huit",
-      "neuf",
-      "dix",
-      "zwei",
-      "drei",
-      "vier",
-      "fünf",
-      "sechs",
-      "sieben",
-      "acht",
-      "neun",
-      "zehn"
+      "thirty"
     ],
     "units": [
       "years",
       "months",
       "percent",
-      "per cent",
-      "años",
-      "meses",
-      "por ciento",
-      "ans",
-      "mois",
-      "pour cent",
-      "jahre",
-      "jahren",
-      "monate",
-      "prozent",
-      "anni",
-      "mesi",
-      "per cento",
-      "anos"
+      "per cent"
+    ],
+    "qualification": [
+      "certified",
+      "certification",
+      "certifications",
+      "certificate",
+      "license",
+      "licence",
+      "licensed",
+      "registered",
+      "registration",
+      "degree",
+      "diploma",
+      "clearance",
+      "citizen",
+      "citizenship",
+      "year",
+      "years",
+      "phd",
+      "bachelor",
+      "bachelors",
+      "master",
+      "masters",
+      "mba",
+      "accredited",
+      "fluent",
+      "native"
     ]
   },
   "examples": {
@@ -804,7 +711,6 @@
       "CV",
       "Curriculum vitae",
       "Upload your resume",
-      "Lebenslauf",
       "Attach your CV here"
     ],
     "autofill": [
@@ -815,8 +721,7 @@
     "cover_letter": [
       "Cover letter",
       "Letter of motivation",
-      "Upload a cover letter",
-      "Anschreiben"
+      "Upload a cover letter"
     ],
     "other": [
       "Portfolio",
@@ -829,7 +734,10 @@
       "Additional documents",
       "Passport copy",
       "Writing sample",
-      "Video introduction"
+      "Video introduction",
+      "Recommendation letter from an employer",
+      "Project summary",
+      "Case study of a project"
     ]
   },
   "options": {
@@ -857,13 +765,6 @@
       "i choose not to disclose",
       "i choose not to self identify",
       "i don t wish to disclose",
-      "prefiero no responder",
-      "prefiero no decirlo",
-      "je préfère ne pas répondre",
-      "keine angabe",
-      "möchte ich nicht angeben",
-      "preferisco non rispondere",
-      "prefiro não responder",
       "prefer not to respond",
       "i prefer not to respond",
       "prefer not to specify",
@@ -907,61 +808,26 @@
       "do not wish to self identify",
       "don t wish to answer",
       "would rather not say",
-      "no deseo responder",
-      "prefiero no contestar",
-      "prefiero no especificar",
-      "no deseo contestar",
-      "je ne souhaite pas répondre",
-      "je préfère ne pas le dire",
-      "je ne souhaite pas m identifier",
-      "ich möchte nicht antworten",
-      "ich möchte keine angabe machen",
-      "möchte ich nicht sagen",
-      "ich möchte dies nicht angeben",
-      "preferisco non dichiararlo",
-      "non desidero rispondere",
-      "prefiro não dizer",
-      "prefiro não informar",
-      "não desejo responder",
-      "zeg ik liever niet",
-      "wil ik niet zeggen"
+      "je ne souhaite pas m identifier"
     ],
     "gender": {
       "woman": [
         "woman",
         "female",
         "cisgender woman",
-        "cisgender female",
-        "mujer",
-        "femenino",
-        "femme",
-        "frau",
-        "weiblich",
-        "donna",
-        "mulher"
+        "cisgender female"
       ],
       "man": [
         "man",
         "male",
         "cisgender man",
-        "cisgender male",
-        "hombre",
-        "masculino",
-        "homme",
-        "mann",
-        "männlich",
-        "uomo",
-        "homem"
+        "cisgender male"
       ],
       "nonbinary": [
         "non binary",
         "nonbinary",
         "genderqueer",
-        "non binary non conforming",
-        "no binario",
-        "non binaire",
-        "nicht binär",
-        "divers"
+        "non binary non conforming"
       ],
       "other": [
         "other",
@@ -1132,10 +998,7 @@
     ],
     "disability": [
       "do you have a disability",
-      "are you disabled",
-      "haben sie eine behinderung",
-      "tienes alguna discapacidad",
-      "avez vous un handicap"
+      "are you disabled"
     ],
     "lgbtq": [
       "do you identify as lgbtq",
@@ -1143,19 +1006,10 @@
     ]
   },
   "yes": [
-    "yes",
-    "sí",
-    "oui",
-    "ja",
-    "sì",
-    "sim"
+    "yes"
   ],
   "no": [
-    "no",
-    "non",
-    "nein",
-    "não",
-    "nee"
+    "no"
   ],
   "simple_fields": {
     "full_name": [
@@ -1165,24 +1019,10 @@
       "first and last name",
       "name and surname",
       "candidate name",
-      "applicant name",
-      "nombre completo",
-      "nombre y apellidos",
-      "nom complet",
-      "nom et prénom",
-      "prénom et nom",
-      "vollständiger name",
-      "vor und nachname",
-      "nome completo",
-      "nome e cognome"
+      "applicant name"
     ],
     "name": [
-      "name",
-      "nombre",
-      "nom",
-      "nome",
-      "naam",
-      "namn"
+      "name"
     ],
     "first_name": [
       "first name",
@@ -1192,13 +1032,6 @@
       "forename",
       "legal first name",
       "first name s",
-      "vorname",
-      "prénom",
-      "primer nombre",
-      "primeiro nome",
-      "voornaam",
-      "förnamn",
-      "imię",
       "local given name s"
     ],
     "middle_name": [
@@ -1206,10 +1039,7 @@
       "middle name s",
       "legal middle name",
       "middle initial",
-      "middle names",
-      "segundo nombre",
-      "deuxième prénom",
-      "zweiter vorname"
+      "middle names"
     ],
     "last_name": [
       "last name",
@@ -1218,16 +1048,6 @@
       "legal last name",
       "last name s",
       "family name s",
-      "apellido",
-      "apellidos",
-      "nachname",
-      "familienname",
-      "nom de famille",
-      "cognome",
-      "sobrenome",
-      "achternaam",
-      "efternamn",
-      "nazwisko",
       "local family name"
     ],
     "email": [
@@ -1235,15 +1055,7 @@
       "e mail",
       "email address",
       "e mail address",
-      "mail",
-      "correo electrónico",
-      "correo",
-      "adresse e mail",
-      "adresse email",
-      "courriel",
-      "e mail adresse",
-      "indirizzo email",
-      "endereço de email"
+      "mail"
     ],
     "phone": [
       "phone",
@@ -1256,18 +1068,7 @@
       "cell phone number",
       "telephone",
       "telephone number",
-      "contact number",
-      "teléfono",
-      "número de teléfono",
-      "téléphone",
-      "numéro de téléphone",
-      "telefon",
-      "telefonnummer",
-      "handynummer",
-      "telefono",
-      "numero di telefono",
-      "telefone",
-      "celular"
+      "contact number"
     ],
     "location": [
       "location",
@@ -1276,10 +1077,7 @@
       "where are you located",
       "where are you based",
       "where do you live",
-      "location city",
-      "ubicación",
-      "wohnort",
-      "lieu de résidence"
+      "location city"
     ],
     "city": [
       "city",
@@ -1290,14 +1088,7 @@
       "town or city",
       "city i live in",
       "city you live in",
-      "which city do you live in",
-      "ciudad",
-      "ville",
-      "stadt",
-      "ort",
-      "città",
-      "cidade",
-      "stad"
+      "which city do you live in"
     ],
     "region": [
       "state",
@@ -1309,13 +1100,7 @@
       "state region",
       "state province region",
       "county",
-      "state of residence",
-      "estado",
-      "provincia",
-      "région",
-      "bundesland",
-      "stato",
-      "regione"
+      "state of residence"
     ],
     "country": [
       "country",
@@ -1323,14 +1108,7 @@
       "country region",
       "current country",
       "country i live in",
-      "which country do you live in",
-      "país",
-      "país de residencia",
-      "pays",
-      "pays de résidence",
-      "land",
-      "wohnsitzland",
-      "paese"
+      "which country do you live in"
     ],
     "current_company": [
       "current company",
@@ -1342,13 +1120,7 @@
       "current or previous employer",
       "current or last employer",
       "current company name",
-      "name of current employer",
-      "empresa actual",
-      "employeur actuel",
-      "entreprise actuelle",
-      "aktueller arbeitgeber",
-      "azienda attuale",
-      "empresa atual"
+      "name of current employer"
     ],
     "current_title": [
       "current title",
@@ -1359,12 +1131,7 @@
       "most recent title",
       "current or most recent job title",
       "current or most recent title",
-      "current or previous job title",
-      "puesto actual",
-      "cargo actual",
-      "poste actuel",
-      "aktuelle position",
-      "cargo atual"
+      "current or previous job title"
     ],
     "school": [
       "school",
@@ -1376,24 +1143,12 @@
       "university name",
       "name of university",
       "institution",
-      "most recent school",
-      "universidad",
-      "université",
-      "école",
-      "universität",
-      "hochschule",
-      "università",
-      "universidade"
+      "most recent school"
     ],
     "degree": [
       "degree",
       "degree type",
-      "type of degree",
-      "título",
-      "diplôme",
-      "abschluss",
-      "akademischer abschluss",
-      "titolo di studio"
+      "type of degree"
     ],
     "major": [
       "major",
@@ -1402,12 +1157,7 @@
       "course of study",
       "discipline",
       "major field of study",
-      "subject",
-      "campo de estudio",
-      "domaine d études",
-      "studienfach",
-      "studiengang",
-      "fachrichtung"
+      "subject"
     ],
     "graduation": [
       "graduation date",
@@ -1417,11 +1167,7 @@
       "expected graduation date",
       "expected graduation",
       "expected graduation year",
-      "graduation month and year",
-      "fecha de graduación",
-      "date d obtention du diplôme",
-      "abschlussdatum",
-      "abschlussjahr"
+      "graduation month and year"
     ],
     "gpa": [
       "gpa",
@@ -1434,11 +1180,7 @@
     "skills": [
       "skills",
       "type to add skills",
-      "key skills",
-      "habilidades",
-      "compétences",
-      "fähigkeiten",
-      "kenntnisse"
+      "key skills"
     ]
   },
   "not_in_resume": {
@@ -1450,15 +1192,7 @@
       "mailing address",
       "address line 1",
       "address line one",
-      "address 1",
-      "dirección",
-      "adresse",
-      "straße",
-      "straße und hausnummer",
-      "strasse",
-      "indirizzo",
-      "endereço",
-      "calle"
+      "address 1"
     ],
     "address_2": [
       "address line 2",
@@ -1467,8 +1201,7 @@
       "apartment",
       "apartment suite unit",
       "suite",
-      "unit",
-      "adresszusatz"
+      "unit"
     ],
     "postal_code": [
       "postal code",
@@ -1477,20 +1210,13 @@
       "postcode",
       "zip postal code",
       "zip or postal code",
-      "postal zip code",
-      "código postal",
-      "code postal",
-      "postleitzahl",
-      "plz",
-      "cap",
-      "cep"
+      "postal zip code"
     ],
     "phone_type": [
       "phone type",
       "phone device type",
       "device type",
-      "type of phone",
-      "telefontyp"
+      "type of phone"
     ],
     "phone_code": [
       "country phone code",
@@ -1510,9 +1236,7 @@
       "salutation",
       "suffix",
       "name prefix",
-      "name suffix",
-      "anrede",
-      "civilité"
+      "name suffix"
     ],
     "preferred_name": [
       "preferred name",
@@ -1524,11 +1248,7 @@
     "birth_date": [
       "date of birth",
       "birth date",
-      "birthday",
-      "fecha de nacimiento",
-      "date de naissance",
-      "geburtsdatum",
-      "data di nascita"
+      "birthday"
     ],
     "notice": [
       "notice period",
@@ -1538,9 +1258,7 @@
       "availability",
       "when can you start",
       "when are you available to start",
-      "desired start date",
-      "kündigungsfrist",
-      "frühester eintrittstermin"
+      "desired start date"
     ],
     "salary": [
       "salary",
@@ -1550,10 +1268,7 @@
       "salary expectation",
       "what are your salary expectations",
       "desired compensation",
-      "compensation expectations",
-      "gehaltsvorstellung",
-      "pretensiones salariales",
-      "prétentions salariales"
+      "compensation expectations"
     ],
     "referral": [
       "referral",
@@ -1575,27 +1290,7 @@
     "ongoing",
     "to date",
     "till date",
-    "until now",
-    "actualidad",
-    "actualmente",
-    "presente",
-    "actual",
-    "hoy",
-    "aujourd hui",
-    "présent",
-    "actuel",
-    "en cours",
-    "heute",
-    "derzeit",
-    "laufend",
-    "oggi",
-    "attuale",
-    "in corso",
-    "atual",
-    "atualmente",
-    "heden",
-    "nu",
-    "obecnie"
+    "until now"
   ],
   "sections": {
     "experience": [
@@ -1608,18 +1303,7 @@
       "job history",
       "previous employment",
       "positions",
-      "jobs",
-      "experiencia laboral",
-      "experiencia",
-      "experiencia profesional",
-      "expérience",
-      "expérience professionnelle",
-      "expériences professionnelles",
-      "berufserfahrung",
-      "beruflicher werdegang",
-      "esperienza",
-      "esperienza lavorativa",
-      "experiência profissional"
+      "jobs"
     ],
     "education": [
       "education",
@@ -1629,20 +1313,7 @@
       "academic history",
       "schools",
       "degrees",
-      "studies",
-      "formación",
-      "educación",
-      "formación académica",
-      "formation",
-      "formations",
-      "études",
-      "ausbildung",
-      "bildung",
-      "studium",
-      "istruzione",
-      "formazione",
-      "formação",
-      "educação"
+      "studies"
     ],
     "certifications": [
       "certifications",
@@ -1650,22 +1321,12 @@
       "certificates",
       "licenses and certifications",
       "licenses certifications",
-      "licences and certifications",
-      "certificaciones",
-      "zertifikate",
-      "zertifizierungen",
-      "certificazioni",
-      "certificações"
+      "licences and certifications"
     ],
     "projects": [
       "projects",
       "personal projects",
-      "project experience",
-      "proyectos",
-      "projets",
-      "projekte",
-      "progetti",
-      "projetos"
+      "project experience"
     ],
     "links": [
       "websites",
@@ -1673,11 +1334,7 @@
       "links",
       "online profiles",
       "social links",
-      "web links",
-      "sitios web",
-      "liens",
-      "webseiten",
-      "siti web"
+      "web links"
     ]
   },
   "section_fields": {
@@ -1689,16 +1346,7 @@
         "role",
         "position title",
         "role title",
-        "your title",
-        "puesto",
-        "cargo",
-        "poste",
-        "intitulé du poste",
-        "position titel",
-        "berufsbezeichnung",
-        "stellenbezeichnung",
-        "ruolo",
-        "mansione"
+        "your title"
       ],
       "company": [
         "company",
@@ -1708,14 +1356,7 @@
         "organization",
         "organisation",
         "name of employer",
-        "name of company",
-        "empresa",
-        "entreprise",
-        "employeur",
-        "firma",
-        "unternehmen",
-        "arbeitgeber",
-        "azienda"
+        "name of company"
       ],
       "location": [
         "location",
@@ -1723,13 +1364,7 @@
         "place",
         "work location",
         "job location",
-        "office location",
-        "ubicación",
-        "lieu",
-        "ort",
-        "standort",
-        "luogo",
-        "local"
+        "office location"
       ],
       "start": [
         "from",
@@ -1738,17 +1373,7 @@
         "date from",
         "from date",
         "started",
-        "begin date",
-        "desde",
-        "fecha de inicio",
-        "date de début",
-        "début",
-        "von",
-        "beginn",
-        "startdatum",
-        "dal",
-        "data di inizio",
-        "data de início"
+        "begin date"
       ],
       "end": [
         "to",
@@ -1757,17 +1382,7 @@
         "date to",
         "to date",
         "ended",
-        "until",
-        "hasta",
-        "fecha de fin",
-        "date de fin",
-        "fin",
-        "bis",
-        "ende",
-        "enddatum",
-        "al",
-        "data di fine",
-        "data de término"
+        "until"
       ],
       "start_month": [
         "start month",
@@ -1812,11 +1427,7 @@
         "i currently work in this role",
         "this is my current job",
         "still employed",
-        "i still work here",
-        "trabajo aquí actualmente",
-        "poste actuel",
-        "derzeit beschäftigt",
-        "aktuelle position"
+        "i still work here"
       ],
       "text": [
         "description",
@@ -1828,13 +1439,7 @@
         "achievements",
         "duties",
         "key responsibilities",
-        "what did you do",
-        "descripción",
-        "beschreibung",
-        "tätigkeiten",
-        "aufgaben",
-        "descrizione",
-        "descrição"
+        "what did you do"
       ]
     },
     "education": {
@@ -1848,27 +1453,12 @@
         "institution name",
         "name of school",
         "college or university",
-        "college university",
-        "universidad",
-        "centro",
-        "université",
-        "école",
-        "établissement",
-        "schule",
-        "universität",
-        "hochschule",
-        "università",
-        "instituição"
+        "college university"
       ],
       "degree": [
         "degree",
         "degree type",
         "type of degree",
-        "título",
-        "diplôme",
-        "abschluss",
-        "akademischer abschluss",
-        "titolo di studio",
         "level",
         "degree level",
         "education level",
@@ -1881,12 +1471,7 @@
         "course of study",
         "discipline",
         "major field of study",
-        "subject",
-        "campo de estudio",
-        "domaine d études",
-        "studienfach",
-        "studiengang",
-        "fachrichtung"
+        "subject"
       ],
       "gpa": [
         "gpa",
@@ -1896,9 +1481,7 @@
         "overall result gpa",
         "grade average",
         "grade",
-        "result",
-        "note",
-        "nota"
+        "result"
       ],
       "location": [
         "location",
@@ -1906,13 +1489,7 @@
         "place",
         "work location",
         "job location",
-        "office location",
-        "ubicación",
-        "lieu",
-        "ort",
-        "standort",
-        "luogo",
-        "local"
+        "office location"
       ],
       "start": [
         "from",
@@ -1921,17 +1498,7 @@
         "date from",
         "from date",
         "started",
-        "begin date",
-        "desde",
-        "fecha de inicio",
-        "date de début",
-        "début",
-        "von",
-        "beginn",
-        "startdatum",
-        "dal",
-        "data di inizio",
-        "data de início"
+        "begin date"
       ],
       "end": [
         "to",
@@ -1941,16 +1508,6 @@
         "to date",
         "ended",
         "until",
-        "hasta",
-        "fecha de fin",
-        "date de fin",
-        "fin",
-        "bis",
-        "ende",
-        "enddatum",
-        "al",
-        "data di fine",
-        "data de término",
         "graduation date",
         "graduation",
         "date of graduation",
@@ -2008,13 +1565,7 @@
         "achievements",
         "duties",
         "key responsibilities",
-        "what did you do",
-        "descripción",
-        "beschreibung",
-        "tätigkeiten",
-        "aufgaben",
-        "descrizione",
-        "descrição"
+        "what did you do"
       ]
     },
     "certifications": {
@@ -2025,10 +1576,7 @@
         "title",
         "certificate",
         "certificate name",
-        "license",
-        "certificación",
-        "zertifikat",
-        "nome"
+        "license"
       ],
       "issuer": [
         "issuer",
@@ -2036,9 +1584,7 @@
         "issuing organization",
         "issuing organisation",
         "organization",
-        "provider",
-        "emisor",
-        "aussteller"
+        "provider"
       ],
       "end": [
         "date",
@@ -2046,9 +1592,7 @@
         "issued date",
         "issued",
         "date issued",
-        "date obtained",
-        "fecha",
-        "datum"
+        "date obtained"
       ]
     },
     "projects": {
@@ -2056,9 +1600,7 @@
         "project",
         "project name",
         "name",
-        "title",
-        "nombre",
-        "projektname"
+        "title"
       ],
       "link": [
         "link",
@@ -2074,17 +1616,7 @@
         "date from",
         "from date",
         "started",
-        "begin date",
-        "desde",
-        "fecha de inicio",
-        "date de début",
-        "début",
-        "von",
-        "beginn",
-        "startdatum",
-        "dal",
-        "data di inizio",
-        "data de início"
+        "begin date"
       ],
       "end": [
         "to",
@@ -2093,17 +1625,7 @@
         "date to",
         "to date",
         "ended",
-        "until",
-        "hasta",
-        "fecha de fin",
-        "date de fin",
-        "fin",
-        "bis",
-        "ende",
-        "enddatum",
-        "al",
-        "data di fine",
-        "data de término"
+        "until"
       ],
       "start_month": [
         "start month",
@@ -2147,13 +1669,7 @@
         "achievements",
         "duties",
         "key responsibilities",
-        "what did you do",
-        "descripción",
-        "beschreibung",
-        "tätigkeiten",
-        "aufgaben",
-        "descrizione",
-        "descrição"
+        "what did you do"
       ]
     },
     "links": {
@@ -2163,10 +1679,7 @@
         "website",
         "web address",
         "address",
-        "website url",
-        "enlace",
-        "lien",
-        "webseite"
+        "website url"
       ]
     }
   },
@@ -2181,12 +1694,7 @@
       "dr",
       "md",
       "jd",
-      "edd",
-      "doctorado",
-      "doctorat",
-      "promotion",
-      "dottorato",
-      "doutorado"
+      "edd"
     ],
     "master": [
       "master",
@@ -2203,11 +1711,7 @@
       "m eng",
       "mtech",
       "m tech",
-      "mphil",
-      "máster",
-      "maestría",
-      "mestrado",
-      "magister"
+      "mphil"
     ],
     "bachelor": [
       "bachelor",
@@ -2224,11 +1728,7 @@
       "btech",
       "b tech",
       "bba",
-      "bcom",
-      "licenciatura",
-      "licence",
-      "laurea triennale",
-      "bacharelado"
+      "bcom"
     ],
     "associate": [
       "associate",
@@ -2239,11 +1739,7 @@
       "high school",
       "secondary school",
       "ged",
-      "abitur",
-      "bachillerato",
-      "baccalauréat",
-      "a levels",
-      "ensino médio"
+      "a levels"
     ]
   }
 }

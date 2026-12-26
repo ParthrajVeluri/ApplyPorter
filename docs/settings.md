@@ -38,6 +38,9 @@ The model is always `gpt-6-luna`. It is set in the code, not here.
 | `cents_per_question` | Number | `0.002` | Added to the limit for each question the AI gets |
 | `cents_per_draft` | Number | `0.02` | Added to the limit for each draft |
 | `max_fact_tokens` | Number | `400` | The most of the user's facts sent for one form. 0 means all |
+| `cents_per_tailoring` | Number | `0.5` | The most that one tailored resume may cost, with its cover letter |
+| `cents_per_file` | Number | `0.5` | The most that reading one reference file may cost. The end of a longer file is not read, and the user is told |
+| `max_reference_tokens` | Number | `8000` | The most of the knowledge base sent for a tailored resume. The entries that fit the job best go first. 0 means all |
 | `flex` | `yes`, `no` | `yes` | Half the price, about 3 seconds slower for each request |
 | `cache` | `30m`, `12h`, `off` | `30m` | How long OpenAI keeps the profile ready for the next page |
 | `reasoning` | `none`, `low`, `medium`, `high` | `none` | More is slower and costs more |

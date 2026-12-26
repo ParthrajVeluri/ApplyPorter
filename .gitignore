@@ -33,6 +33,13 @@ models/
 dev/clones/
 
 drafts.json
+/reference.txt
+/reference/
+/knowledge.json
+/knowledge.damaged-*.json
+/linkedin.*
+/*LinkedIn*
+/documents/
 facts.numbers.json
 
 # Browser recordings, which hold cookies and what was typed

@@ -1,5 +1,5 @@
 // The frame around the pages of a logged-in user.
-import { FileUserIcon, LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react'
+import { FilePenLineIcon, FileUserIcon, LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { Link, Outlet } from 'react-router'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -39,6 +39,7 @@ export function Shell({ email, user }: { email: string; user: string }) {
             <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{email}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link to="/profile"><FileUserIcon />Profile</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/tailor"><FilePenLineIcon />Tailored resumes</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/settings"><SettingsIcon />Settings</Link></DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void logOut()}><LogOutIcon />Log out</DropdownMenuItem>
           </DropdownMenuContent>

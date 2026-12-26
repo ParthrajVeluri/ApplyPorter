@@ -1,27 +1,22 @@
-"""Countries, states and cities as people write them, in many languages."""
+"""Countries, states and cities as people write them."""
 from functools import cache
 
 from babel import Locale
 
-from backend.language.dates import LANGUAGES
 from backend.language.text import phrase, words
 
 
 @cache
 def country_codes():
-    """{name of a country in many languages: its code}."""
-    names = {}
-    for language in LANGUAGES:
-        for code, name in Locale(language).territories.items():
-            if len(code) == 2 and code.isalpha():
-                names.setdefault(phrase(name), code)
+    """{name of a country: its code}."""
+    names = {phrase(name): code for code, name in Locale("en").territories.items() if len(code) == 2 and code.isalpha()}
     names.update({" usa ": "US", " us ": "US", " u s ": "US", " u s a ": "US", " united states of america ": "US",
                   " uk ": "GB", " great britain ": "GB", " england ": "GB", " scotland ": "GB"})
     return names
 
 
 def countries_in(text):
-    """The codes of the countries that a text names, in any of the languages."""
+    """The codes of the countries that a text names."""
     parts, codes = words(text), country_codes()
     longest = max(len(name.split()) for name in codes)
     found = {codes[name] for size in range(1, longest + 1) for i in range(len(parts) - size + 1)
@@ -33,9 +28,8 @@ def countries_in(text):
 
 @cache
 def country_names():
-    """The names of all countries in the languages that are common in application forms."""
-    names = {phrase(name) for language in ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "sv", "da", "tr")
-             for code, name in Locale(language).territories.items()
+    """The names of all countries."""
+    names = {phrase(name) for code, name in Locale("en").territories.items()
              if len(code) == 2 and code.isalpha() and len(name) > 3}
     return names - {" island "} | {" usa ", " uae "}
 

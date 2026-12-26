@@ -1,10 +1,12 @@
-"""Comparing texts by their words, in any language. Used by nearly every other file."""
-from nltk.tokenize import wordpunct_tokenize
+"""Comparing texts by their words. Used by nearly every other file."""
+import re
 
 
-def words(text):
-    """Lower-case words of a text in any language, without punctuation."""
-    return [t for t in wordpunct_tokenize(text.casefold()) if t.isalnum()]
+def words(text, as_written=False):
+    """The words of a text without punctuation, in lower case unless as_written. "C++" and "C#" stay whole, as they
+    are not "C"."""
+    found = re.findall(r"\b[^\W\d_](?:\+\+|#)(?!\w)|\w+", text if as_written else text.casefold())
+    return [word for word in found if word.rstrip("+#").isalnum()]
 
 
 def phrase(text):

@@ -28,8 +28,6 @@ def names_in(text):
     that does not begin the sentence."""
     found = [w.strip(".,;:!?()[]“”\"'’…") for w in text.split()]
     inside = [w for w in found if any(c.isupper() for c in w[1:])]
-    if len({*words(text)} & {*WORDS["german"]}) >= 3:  # it writes every noun with a capital
-        return inside
     return inside + [w for w in found[1:] if w[:1].isupper() and len(words(w)[:1] and words(w)[0]) > 1 and w not in inside]
 
 
@@ -57,7 +55,7 @@ def amounts_in(text):
 
 # ---------- The warnings ----------
 
-FAR = 0.2  # a sentence that is less close to its sources than this is not about the same thing
+FAR = 0.25  # a sentence that is less close to its sources than this is not about the same thing
 
 
 def closeness_to_sources(found, lines):

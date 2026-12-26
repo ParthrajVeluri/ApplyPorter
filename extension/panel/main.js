@@ -8,6 +8,7 @@
 //   storage.js    files and settings         costs.js     counts what a page has used
 //   server.js     sends requests             dom.js       small helpers
 //   account.js    the login                  submitted.js adds the job to the list of applications
+//   tailor.js     tailored documents
 import { SERVER } from "../config.js";
 import { logInWithGoogle, logOut, setUpLogin, setUpLoginForm } from "./account.js";
 import { $, guard, openTab, say, setUpTabs } from "./dom.js";
@@ -22,6 +23,7 @@ import { dropItem } from "./results.js";
 import { inDevMode, serverInfo } from "./server.js";
 import { download, profile } from "./storage.js";
 import { addJob, checkJob } from "./submitted.js";
+import { dropDocuments, followDocuments, showTailorButton, tailorResume } from "./tailor.js";
 
 // ---------- Buttons ----------
 
@@ -31,6 +33,7 @@ const CLICKS = {
   "learn-again": () => learnFrom([]), "export-resume": () => download("resume.json", profile.resume),
   "export-facts": () => download("facts.json", profile.facts),
   "google": logInWithGoogle, "log-out": logOut, "submitted-start": checkJob,
+  "tailor": tailorResume, "tailored-drop": dropDocuments,
 };
 for (const [id, action] of Object.entries(CLICKS)) $(id).onclick = guard(() => action());
 
@@ -101,9 +104,10 @@ chrome.storage.local.get({ learn: true, decline: true }).then(({ learn, decline 
   $("learn").checked = learn;
   $("decline").checked = decline;
 });
-serverInfo().then(async (info) => { showServer(info); await setUpLogin(info.login); }).catch((err) => say(err.message));
+serverInfo().then(async (info) => { showServer(info); await setUpLogin(info.login); showTailorButton(); }).catch((err) => say(err.message));
 guard(async () => {
   await Promise.all([showPageTitle(), showJob()]);
   await load();
+  await followDocuments();
   window.addEventListener("focus", () => refresh().catch(() => {})); // it may have changed in the portal
 })();

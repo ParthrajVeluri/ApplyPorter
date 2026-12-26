@@ -19,7 +19,8 @@ DEFAULTS = {
     "model": {"provider": "openai"},
     "openai": {"reasoning": "none", "flex": "yes", "cache": "30m", "max_cents": "0.2",
                "cents_per_page": "0.05", "cents_per_question": "0.002", "cents_per_draft": "0.02",
-               "max_fact_tokens": "400", "price": "0.10, 0.125, 0.01, 0.50"},
+               "max_fact_tokens": "400", "max_reference_tokens": "8000",
+               "cents_per_tailoring": "0.5", "cents_per_file": "0.5", "price": "0.10, 0.125, 0.01, 0.50"},
     "ollama": {"model": "qwen3:4b-instruct-2507-q4_K_M"},
     "server": {"hosts": "localhost, 127.0.0.1", "extensions": "", "portal": "http://localhost:5173",
                "login": "yes"},
@@ -32,7 +33,8 @@ CHOICES = {
     ("server", "login"): ("yes", "no"),
     ("openai", "reasoning"): ("none", "low", "medium", "high"),
 }
-NUMBERS = ("max_cents", "cents_per_page", "cents_per_question", "cents_per_draft", "max_fact_tokens")
+NUMBERS = ("max_cents", "cents_per_page", "cents_per_question", "cents_per_draft", "max_fact_tokens",
+           "max_reference_tokens", "cents_per_tailoring", "cents_per_file")
 LISTS = ("hosts", "extensions")
 
 

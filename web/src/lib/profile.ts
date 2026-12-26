@@ -6,6 +6,8 @@ import { loadFolder, parseResume, readAgain, readResumeFile, replaceResume, save
 import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { askServer } from '@/lib/api'
+import { exportKnowledge, forgetAll, hasKnowledge, importKnowledge, look, open as openKnowledge, recallTab, unsavedKnowledge } from '@/lib/knowledge'
+import { KEPT, keyOf, session } from '@/lib/session'
 
 export type Fact = {
   id: string
@@ -52,26 +54,6 @@ export const useProfile = () =>
     () => state,
   )
 
-// ---------- Without a folder: this tab keeps the profile until it is closed ----------
-
-const KEPT = ['resume', 'file', 'facts'] as const
-const keyOf = (name: string) => `applyporter-${name}`
-const session = {
-  get: async (names: string | string[]) =>
-    Object.fromEntries([names].flat().flatMap((name) => {
-      const text = sessionStorage.getItem(keyOf(name))
-      return text === null ? [] : [[name, JSON.parse(text)]]
-    })),
-  set: async (values: Record<string, unknown>) => {
-    try {
-      for (const [name, value] of Object.entries(values)) sessionStorage.setItem(keyOf(name), JSON.stringify(value))
-    } catch {
-      throw new Error('This is too large to keep without a folder. Choose a folder first.')
-    }
-  },
-  remove: async (names: string[]) => names.forEach((name) => sessionStorage.removeItem(keyOf(name))),
-}
-
 setUp({
   session,
   server: askServer,
@@ -86,16 +68,19 @@ const exported = { resume: '', facts: '' } // the texts that were exported last
 /** Whether something would be lost if this tab were closed now. */
 export const unsaved = () =>
   !disk.folder &&
-  ((!!profile.resume && toText(profile.resume) !== exported.resume) || (!!profile.facts.length && toText(profile.facts) !== exported.facts))
+  ((!!profile.resume && toText(profile.resume) !== exported.resume) || (!!profile.facts.length && toText(profile.facts) !== exported.facts) || unsavedKnowledge())
 
 window.addEventListener('beforeunload', (event) => {
   if (unsaved()) event.preventDefault() // the browser asks whether to leave
 })
 
-/** Saves resume.json or facts.json among the downloads. */
-export function exportPart(part: 'resume' | 'facts') {
-  download(`${part}.json`, profile[part])
-  exported[part] = toText(profile[part])
+/** Saves resume.json, facts.json, or the notes and knowledge.json among the downloads. */
+export function exportPart(part: 'resume' | 'facts' | 'knowledge') {
+  if (part === 'knowledge') exportKnowledge()
+  else {
+    download(`${part}.json`, profile[part])
+    exported[part] = toText(profile[part])
+  }
   show()
 }
 
@@ -103,6 +88,7 @@ export function exportPart(part: 'resume' | 'facts') {
 export function exportUnsaved() {
   if (profile.resume) exportPart('resume')
   if (profile.facts.length) exportPart('facts')
+  if (hasKnowledge()) exportPart('knowledge')
 }
 
 // ---------- Starting and stopping ----------
@@ -122,6 +108,7 @@ async function load(user: string) {
   await switchUser(user).catch(() => {}) // takes out the folder that this user had before
   disk.folder = null
   Object.assign(profile, { resume: null, file: null, facts: [] }, await session.get(['resume', 'file']))
+  await recallTab()
   sessionStorage.setItem(keyOf('user'), user)
   let phase: State['phase'] = 'ready'
   try {
@@ -140,6 +127,7 @@ async function load(user: string) {
 function empty() {
   for (const name of [...KEPT, 'user']) sessionStorage.removeItem(keyOf(name))
   Object.assign(profile, { resume: null, file: null, facts: [] })
+  forgetAll()
   Object.assign(exported, { resume: '', facts: '' })
 }
 
@@ -158,6 +146,7 @@ export async function forget(folderToo = false) {
 export async function refresh(keepResume: boolean) {
   if (!disk.folder || state.phase !== 'ready' || state.busy) return
   await (keepResume ? changeFacts((facts: Fact[]) => facts) : readAgain())
+  await look()
   show()
 }
 
@@ -171,7 +160,7 @@ export const canUseFolder = 'showDirectoryPicker' in window
 async function openFolder(folder: Folder) {
   disk.folder = folder
   try {
-    await loadFolder()
+    await loadFolder(openKnowledge)
   } catch (error) {
     disk.folder = null
     throw error
@@ -232,20 +221,21 @@ export async function saveResume(next: Resume): Promise<boolean> {
   return saved
 }
 
-/** Adds what is in an exported resume.json (an object) or facts.json (a list). */
+/** Adds what is in an exported resume.json, facts.json (a list) or knowledge.json. */
 export async function importFile(file: File) {
   const text = await file.text()
   let content: unknown
   try {
     content = JSON.parse(text)
   } catch {
-    throw new Error(`${file.name} cannot be read. Choose a resume.json or facts.json.`)
+    throw new Error(`${file.name} cannot be read. Choose a resume.json, facts.json or knowledge.json.`)
   }
   if (Array.isArray(content)) {
     await mergeFacts(parseFacts(text))
     classifyFacts().catch(() => {})
     return
   }
+  if (await importKnowledge(content as object)) return
   const resume = parseResume(text)
   if (profile.resume && toText(resume) !== toText(profile.resume) && !confirm('Replace the resume you see here with this file?')) return
   profile.resume = resume

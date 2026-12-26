@@ -29,7 +29,12 @@ def write(page, name, value):  # noqa: F811
 
 
 def read(page, name):  # noqa: F811
-    return json.loads(page.evaluate(READ, name))
+    """What a JSON file of the folder says. It is missing or empty until the page has finished writing it."""
+    for _ in range(50):
+        if text := name in page.evaluate(NAMES) and page.evaluate(READ, name):
+            break
+        page.wait_for_timeout(100)
+    return json.loads(text)
 
 
 @pytest.fixture
@@ -46,7 +51,7 @@ def me(page):  # noqa: F811
 
 
 def choose_resume(page, name="cv.txt"):  # noqa: F811
-    page.locator("input[type=file][accept*=pdf]").set_input_files({"name": name, "mimeType": "text/plain", "buffer": b"Test Person"})
+    page.locator("input[type=file][accept*=pdf]").first.set_input_files({"name": name, "mimeType": "text/plain", "buffer": b"Test Person"})
 
 
 def open_folder(page):  # noqa: F811
@@ -120,7 +125,8 @@ def test_facts(page, me):  # noqa: F811
     answer = page.get_by_label("Answer to Notice period")
     answer.fill("One month")
     answer.blur()
-    page.wait_for_function(f"async () => (await ({READ})('facts.json')).includes('One month')")
+    # the test reads without the app's lock, so the file can be replaced in that moment: then it looks again
+    page.wait_for_function(f"async () => (await ({READ})('facts.json').catch(() => '')).includes('One month')")
     [fact, gender] = read(page, "facts.json")
     assert (fact["value"], fact["source"], fact["private"], gender["private"]) == ("One month", "typed", False, True)
     assert read(page, "facts.backup.json") == [fact, gender]

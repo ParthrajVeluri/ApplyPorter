@@ -6,12 +6,13 @@ Usage:
     python -m backend.profile.resume_reader cv.docx out.json
     python -m backend.profile.resume_reader scan.png
 
-Input:    PDF (including scans), Word, ODT, RTF, images, HTML, LaTeX, Markdown, text
+Input:    PDF (including scans), Word, ODT, RTF, PowerPoint, images, HTML, LaTeX, Markdown, text, CSV, Excel
 Requires: pip install -r requirements.txt, and an OpenAI key in .env or Ollama running
           sudo apt install poppler-utils tesseract-ocr libreoffice pandoc
           (poppler for PDFs, tesseract for scans, the others for Word and HTML/LaTeX)
 """
 import argparse
+import csv
 import json
 import subprocess
 import sys
@@ -23,10 +24,14 @@ from pathlib import Path
 from backend.ai import model
 from backend.ai.prompts import RESUME_PROMPT
 from backend.ai.replies import Resume
+from backend.language.english import check_english
 from backend.language.text import phrase, strings, words
 from backend.settings import AppError, model_name
 
-OFFICE = {".doc", ".docx", ".odt", ".rtf"}
+OFFICE = {".doc", ".docx", ".odt", ".rtf", ".ppt", ".pptx", ".odp"}
+SHEETS = {".xls", ".xlsx", ".ods"}
+TABLES = {".csv", ".tsv"}
+CELLS = " | "  # between the cells of a row
 IMAGES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 MARKUP = {".html": "html", ".htm": "html", ".tex": "latex"}
 PLAIN = {".txt", ".md", ".markdown", ""}
@@ -54,7 +59,7 @@ def ocr(image):
 
 
 def read_pdf(path):
-    """The text of a PDF. Pages without text are scans, so they are read as pictures."""
+    """The pages of a PDF. Those without text are scans, so they are read as pictures."""
     pages = run("pdftotext", "-layout", path, "-").split("\f")[:-1]
     with tempfile.TemporaryDirectory() as tmp:
         for i, page in enumerate(pages):
@@ -63,11 +68,11 @@ def read_pdf(path):
                 run("pdftoppm", "-r", "300", "-f", i + 1, "-l", i + 1,
                     "-singlefile", "-png", path, image)
                 pages[i] = ocr(image.with_suffix(".png"))
-    return "\n".join(pages)
+    return pages
 
 
 def read_office(path):
-    """The text of a Word, ODT or RTF file."""
+    """The pages of a Word, ODT, RTF or PowerPoint file."""
     # Going through PDF keeps text boxes and headers, which plain converters drop.
     with tempfile.TemporaryDirectory() as tmp:
         run("libreoffice", f"-env:UserInstallation=file://{tmp}/profile", "--headless",
@@ -78,26 +83,55 @@ def read_office(path):
         return read_pdf(pdf)
 
 
-def read_text(path):
-    """The text of a resume in any of the supported formats."""
+def read_table(path):
+    """The rows of a CSV file, each cell with the name of its column, so that a row makes sense alone."""
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    try:
+        kind = csv.Sniffer().sniff(text[:5000], ",;\t|")
+    except csv.Error:
+        kind = csv.excel_tab if path.suffix.lower() == ".tsv" else csv.excel
+    rows = csv.DictReader(text.splitlines(), dialect=kind)
+    return "\n".join(CELLS.join(f"{name}: {cell.strip()}" for name, cell in row.items()
+                               if name and isinstance(cell, str) and cell.strip()) for row in rows)
+
+
+def read_sheets(path):
+    """The rows of every sheet of an Excel file, one text for each sheet."""
+    every_sheet = "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,false,false,false,-1"
+    with tempfile.TemporaryDirectory() as tmp:
+        run("libreoffice", f"-env:UserInstallation=file://{tmp}/profile", "--headless",
+            "--convert-to", every_sheet, "--outdir", tmp, path)
+        return [read_table(sheet) for sheet in sorted(Path(tmp).glob("*.csv"))]
+
+
+def read_pages(path):
+    """The text of a file in any of the supported formats, page by page if it has pages."""
     kind = path.suffix.lower()
     if kind == ".pdf":
-        text = read_pdf(path)
+        pages = read_pdf(path)
     elif kind in OFFICE:
-        text = read_office(path)
+        pages = read_office(path)
+    elif kind in SHEETS:
+        pages = read_sheets(path)
+    elif kind in TABLES:
+        pages = [read_table(path)]
     elif kind in IMAGES:
-        text = ocr(path)
+        pages = [ocr(path)]
     elif kind in MARKUP:
-        text = run("pandoc", "-f", MARKUP[kind], "-t", "plain", "--wrap=none", path)
+        pages = [run("pandoc", "-f", MARKUP[kind], "-t", "plain", "--wrap=none", path)]
     elif kind in PLAIN:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        pages = [path.read_text(encoding="utf-8", errors="replace")]
     else:
-        raise AppError(f"unsupported file type '{kind}'; save it as PDF first")
-
-    text = unicodedata.normalize("NFKC", text).strip()  # e.g. the "fi" ligature
-    if not text:
+        raise AppError(f"Files of the type “{kind}” cannot be read. Save it as PDF first.")
+    pages = [unicodedata.normalize("NFKC", page) for page in pages]  # e.g. the "fi" ligature
+    if not any(page.strip() for page in pages):
         raise AppError("No text was found in this file.", f"no text found in {path}")
-    return text
+    return pages
+
+
+def read_text(path):
+    """The whole text of a file."""
+    return "\n".join(read_pages(path)).strip()
 
 
 # ---------- Asking the model ----------
@@ -105,6 +139,7 @@ def read_text(path):
 
 def ask_model(text):
     """Let the model sort the text of a resume into the fields of Resume."""
+    check_english(text, "resume")
     # The JSON is at most about 1.5x as long as the resume, at up to 1 token per 2.5 bytes.
     output = int(int(len(text.encode()) / 2.5) * 1.5) + 1000
     return model.chat(RESUME_PROMPT, text, Resume, output).model_dump()

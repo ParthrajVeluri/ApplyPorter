@@ -19,6 +19,13 @@ a general message.
 | `POST /draft` | The same | The same, with drafts | Yes |
 | `POST /sections` | `resume`, `sections` (`id`, `label`, `button`) | How many blocks to add to each section | No |
 | `POST /general` | `profile`, `question`, `text`, `posting` | `general`: whether a reviewed draft names no job or company | No |
+| `POST /asks-for-letter` | `fields` | `letter`: whether one of them is for a cover letter | No |
+| `POST /tailor` | `profile`, `job` (`company`, `title`), `posting`, `entries` and `other` (the knowledge base), `letter` (whether to write one), `before` (`title`, `terms` and `conditions` of an earlier one for the same job, so that they are not looked for again) | The tailored resume, see below | Yes |
+| `POST /letter` | The same without `letter`, and `why` (the user's own reason for this job) | `letter`: a new cover letter | Yes |
+| `POST /score` | `terms`, `points` (statements, titles), `rest` (skills) | `score` from 0 to 1, and `found`: where each term stands | No |
+| `POST /check-file` | `name`, `data` (a finished resume), `values` (names, dates and so on) | `lost`: values that a program does not find in the file | No |
+| `POST /knowledge/read` | `name`, `data` (one reference file), `person` (the user's name) | `entries`, `other`, `private` (lines that AI did not get), `unread` (whether the end was left out) | Yes |
+| `POST /knowledge/join` | `files` (what was read from each), `corrections` by the user | `entries`, `other` of all files together | No |
 | `POST /learn` | `facts`, `observations` (what the user filled in), `numbers` | `changes` to propose, `numbers` | No |
 | `POST /classify` | `topics` (fact id → topic, never the answer) | For each: `private`, `kind`, `maybe_private` | No |
 | `POST /tidy` | `facts` without their answers, `numbers` | `similar` pairs and `unused` ids, `numbers` | No |
@@ -50,12 +57,20 @@ then the same as for one that does not exist, 404. These never use AI.
 - **An answer** has a `status`: `fill`, `attach` (the resume), `draft` or `blank`. `sources` says where it comes
   from, `reason` why it is blank, and `sentences` holds the warnings for a draft.
 
+- **A tailored resume** has `entries` (jobs, projects, schools) in the order of the page, each with `points`. A point has its
+  `sources`, a `note` if the user should check something, `impact` (the kind of result it has: `result`, `purpose`, `scale` or `none`), `follows` (terms that no line names), `rank` (0 is the most useful),
+  `on` (whether it is on the page), `own` (the user's own words) and `unsure` (no file says that it belongs to this entry).
+  `terms` is what the job asks for, each `shown`, `follows` or `missing`. `conditions` are demands that no wording can change.
+  `letter` is a list of sentences like those of a draft.
+- **`profile`** can also have `letter`, the cover letter that the user reviewed for this job. An answer with status
+  `attach` and the value `letter` means that file.
+
 ## Dev and prod mode
 
 | | dev | prod |
 |---|---|---|
 | `GET /health` | Also `models` and `on_gpu` | Not there |
-| `/resume`, `/answers`, `/draft` | Also `spent`: dollars, limit and tokens | Not there |
+| `/resume`, `/answers`, `/draft`, `/tailor`, `/letter`, `/knowledge/read` | Also `spent`: dollars, limit and tokens | Not there |
 | Errors | The exact problem | A plain sentence. The server's log says where in the code it happened, without any text of the user |
 | `GET /`, `GET /pages/...`, `<site>.localhost` | Test pages and copies of real pages | Do not exist |
 

@@ -22,6 +22,9 @@ a real AI model; any attempt fails the test.
 | `test_facts.py` | Learning, private facts and voluntary questions |
 | `test_similar.py` | Sorting questions with the small language model |
 | `test_model.py` | OpenAI and Ollama calls, costs, limits, settings |
+| `test_tailoring.py` | Tailored resumes: what may be sent, which statements are refused, and finding the job's terms |
+| `test_knowledge.py` | Reading and joining reference files, and private lines |
+| `test_english.py` | That other languages are refused, and English with foreign names is not |
 | `test_login.py` | Who may use the server, without Supabase |
 | `test_modes.py` | Dev and prod mode, test pages and copies |
 | `test_docs.py` | That everything is documented and links work |
@@ -42,6 +45,7 @@ They create accounts at `example.com` and send emails only to the test inbox.
 | `test_portal.py` | The portal in a browser |
 | `test_panel.py` | Login and "I submitted this" in the extension |
 | `test_profile.py` | The profile page, and two windows that change the same folder |
+| `test_tailor.py` | Tailored resumes, from the job page to the form, the knowledge base, and the finished files |
 
 `tests/portal/conftest.py` has their shared parts. `tests/conftest.py` has the shared parts: the test server, made-up facts, and the block on real AI calls.
 
@@ -59,7 +63,7 @@ terminals. With more than three at once, they can run out of time.
 | `tests/data/questions.json` | Questions of each kind |
 | `tests/data/options.json` | Options of voluntary questions |
 | `tests/data/claims.json` | True and false sentences for the draft warnings |
-| `tests/resumes/` | Resumes with two columns, without headings, in Spanish, and scanned |
+| `tests/resumes/` | Resumes with two columns, without headings, and scanned |
 
 ### Adding a test
 

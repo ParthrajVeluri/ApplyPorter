@@ -5,10 +5,10 @@ const sections = new Map(); // id -> { label, box, heading, button }: lists to w
 const blocks = []; // { section, row, box }: the blocks for one job, school and so on
 
 const BUTTONS = "button, [role=button], a:not([href]), a[href='#'], input[type=button]";
-const ADD = /^[+\s]*(add|new|añadir|agregar|ajouter|aggiungi|adicionar|toevoegen|dodaj)(?![\p{L}])|hinzufügen$/iu;
-const ANOTHER = /^[+\s]*(add|new|añadir|agregar|ajouter|aggiungi|adicionar|toevoegen|dodaj)\s*(another|more|an?|new|item|entry|otra|otro|un|une|autre|nuovo|nuova)?(?![\p{L}])|hinzufügen$|^weitere[rs]?\s/giu;
-const SAVE = /^(save|done|ok|add|update|confirm|guardar|listo|enregistrer|speichern|fertig|salva|salvar|opslaan)( (entry|this|item|changes|experience|education|position|job|school|project|certification))?$/i;
-const SAVED = /^(edit|delete|remove|editar|eliminar|modifier|supprimer|bearbeiten|löschen|modifica|elimina|remover)(?![\p{L}])/iu;
+const ADD = /^[+\s]*(add|new)(?![\p{L}])/iu;
+const ANOTHER = /^[+\s]*(add|new)\s*(another|more|an?|new|item|entry)?(?![\p{L}])/giu;
+const SAVE = /^(save|done|ok|add|update|confirm)( (entry|this|item|changes|experience|education|position|job|school|project|certification))?$/i;
+const SAVED = /^(edit|delete|remove)(?![\p{L}])/iu;
 const textOf = (el) => clean(el.textContent || el.value) || clean(el.getAttribute("aria-label"));
 const buttonsIn = (box, words) => [...box.querySelectorAll(BUTTONS)].filter((b) => visible(b) && !b.disabled && words.test(textOf(b)));
 const controlsIn = (box) => [...box.querySelectorAll(CONTROLS)].filter(visible);

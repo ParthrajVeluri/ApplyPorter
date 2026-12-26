@@ -132,6 +132,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Reference
+         * @description What one file of the reference folder says about the user. One request for each file.
+         */
+        post: operations["read_reference_knowledge_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Files
+         * @description One list of entries from all files. No model is asked.
+         */
+        post: operations["join_files_knowledge_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/check-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check File
+         * @description Read a finished resume back as an employer's system would. No model is asked.
+         */
+        post: operations["check_file_check_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asks-for-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Letter Field
+         * @description Whether one of the fields is for a cover letter. No model is asked.
+         */
+        post: operations["letter_field_asks_for_letter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tailor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tailored
+         * @description Build the resume for a job, with a cover letter if the application asks for one.
+         */
+        post: operations["tailored_tailor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Letter Again
+         * @description Write only the cover letter again, with the user's own reason for this job.
+         */
+        post: operations["letter_again_letter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scored
+         * @description How well an edited resume matches the job. No model is asked.
+         */
+        post: operations["scored_score_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resume": {
         parameters: {
             query?: never;
@@ -393,6 +533,18 @@ export interface components {
             status?: ("applied" | "interviewing" | "offer" | "rejected" | "withdrawn") | null;
         };
         /**
+         * Asked
+         * @description What an earlier resume for the same job found on its page, so that the model need not read it for that again.
+         */
+        Asked: {
+            /** Title */
+            title: string;
+            /** Terms */
+            terms: components["schemas"]["Term"][];
+            /** Conditions */
+            conditions: components["schemas"]["Condition"][];
+        };
+        /**
          * ClassifyRequest
          * @description Topics of facts, to find out which are private.
          */
@@ -401,6 +553,98 @@ export interface components {
             topics: {
                 [key: string]: string;
             };
+        };
+        /**
+         * Condition
+         * @description Something the job demands that no wording can change, such as a degree or a work permit.
+         */
+        Condition: {
+            /** Text */
+            text: string;
+            /** State */
+            state: string;
+        };
+        /**
+         * Correction
+         * @description What the user changed in an entry. It is kept apart from what was read.
+         */
+        Correction: {
+            /** Id */
+            id: string;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: string;
+            };
+            /**
+             * Facts
+             * @default {}
+             */
+            facts: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * Entry
+         * @description A job, project, school and so on, with everything that is known about it.
+         */
+        Entry: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Also
+             * @default []
+             */
+            also: string[];
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+            /**
+             * Where
+             * @default
+             */
+            where: string;
+            /**
+             * Start Date
+             * @default
+             */
+            start_date: string;
+            /**
+             * End Date
+             * @default
+             */
+            end_date: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Statement"][];
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
         };
         /**
          * Fact
@@ -504,10 +748,136 @@ export interface components {
              */
             row: number;
         };
+        /**
+         * FileEntries
+         * @description What was read from one file.
+         */
+        FileEntries: {
+            /** Name */
+            name: string;
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["Entry"][];
+            /**
+             * Other
+             * @default []
+             */
+            other: components["schemas"]["Statement"][];
+        };
+        /**
+         * FinishedFile
+         * @description A saved resume, and what a program that reads it must find.
+         */
+        FinishedFile: {
+            /** Name */
+            name: string;
+            /** Data */
+            data: string;
+            /** Values */
+            values: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * Job
+         * @description The job that a resume is tailored to.
+         */
+        Job: {
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
+         * JoinRequest
+         * @description What was read from each file, and what the user corrected.
+         */
+        JoinRequest: {
+            /** Files */
+            files: components["schemas"]["FileEntries"][];
+            /**
+             * Corrections
+             * @default []
+             */
+            corrections: components["schemas"]["Correction"][];
+        };
+        /**
+         * Joined
+         * @description An entry of the knowledge base.
+         */
+        Joined: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Also
+             * @default []
+             */
+            also: string[];
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+            /**
+             * Where
+             * @default
+             */
+            where: string;
+            /**
+             * Start Date
+             * @default
+             */
+            start_date: string;
+            /**
+             * End Date
+             * @default
+             */
+            end_date: string;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Statement"][];
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Id */
+            id: string;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
         };
         /**
          * KeepRequest
@@ -541,6 +911,14 @@ export interface components {
             facts: components["schemas"]["Fact"][];
             /** Observations */
             observations: components["schemas"]["Observation"][];
+        };
+        /**
+         * LetterRequest
+         * @description The fields of a form, to find out whether it asks for a cover letter.
+         */
+        LetterRequest: {
+            /** Fields */
+            fields: components["schemas"]["Field"][];
         };
         /**
          * NewApplication
@@ -660,10 +1038,30 @@ export interface components {
              */
             drafts: components["schemas"]["SavedDraft"][];
             /**
+             * Letter
+             * @default
+             */
+            letter: string;
+            /**
              * Decline
              * @default true
              */
             decline: boolean;
+        };
+        /**
+         * ReferenceFile
+         * @description A file of the reference folder to read.
+         */
+        ReferenceFile: {
+            /** Name */
+            name: string;
+            /** Data */
+            data: string;
+            /**
+             * Person
+             * @default
+             */
+            person: string;
         };
         /**
          * ResumeFile
@@ -684,6 +1082,18 @@ export interface components {
             question: string;
             /** Text */
             text: string;
+        };
+        /**
+         * ScoreRequest
+         * @description A resume as the user edited it, and what the job asks for.
+         */
+        ScoreRequest: {
+            /** Terms */
+            terms: components["schemas"]["Term"][];
+            /** Points */
+            points: string[];
+            /** Rest */
+            rest: string[];
         };
         /**
          * Section
@@ -713,6 +1123,19 @@ export interface components {
             sections: components["schemas"]["Section"][];
         };
         /**
+         * Statement
+         * @description Something that a file says about the user.
+         */
+        Statement: {
+            /** Text */
+            text: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+        };
+        /**
          * StatusChange
          * @description A moment at which the status changed.
          */
@@ -732,6 +1155,56 @@ export interface components {
              * Format: date-time
              */
             changed_at: string;
+        };
+        /**
+         * TailorRequest
+         * @description What a tailored resume is made from.
+         */
+        TailorRequest: {
+            profile: components["schemas"]["Profile"];
+            job: components["schemas"]["Job"];
+            /** Posting */
+            posting: string;
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["Joined"][];
+            /**
+             * Other
+             * @default []
+             */
+            other: components["schemas"]["Statement"][];
+            /**
+             * Letter
+             * @default false
+             */
+            letter: boolean;
+            before?: components["schemas"]["Asked"] | null;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+        };
+        /**
+         * Term
+         * @description Something the job asks for.
+         */
+        Term: {
+            /** Text */
+            text: string;
+            /** Must */
+            must: boolean;
+            /** Skill */
+            skill: boolean;
+            /** State */
+            state: string;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: string[];
         };
         /**
          * TidyRequest
@@ -972,6 +1445,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_reference_knowledge_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_files_knowledge_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_file_check_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishedFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_field_asks_for_letter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tailored_tailor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_again_letter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scored_score_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

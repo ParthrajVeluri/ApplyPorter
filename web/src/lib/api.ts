@@ -4,6 +4,7 @@ import createClient, { type Middleware } from 'openapi-fetch'
 import { toast } from 'sonner'
 import type { components, paths } from './api-types'
 import { auth } from './auth'
+import { downloadBlob } from './download'
 
 export type Application = components['schemas']['Application']
 export type Status = Application['status']
@@ -93,11 +94,7 @@ export const useDelete = () =>
 /** Saves all applications as a file for a spreadsheet. */
 export async function exportFile() {
   const { data } = await api.GET('/applications.csv', { parseAs: 'blob' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(data as unknown as Blob)
-  link.download = 'applications.csv'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+  downloadBlob('applications.csv', data as unknown as Blob)
 }
 
 export const deleteAccount = () => api.DELETE('/account')

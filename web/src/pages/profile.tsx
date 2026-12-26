@@ -1,15 +1,16 @@
 // The user's profile: where it is kept, the resume, and the facts.
-import { DownloadIcon, FileTextIcon, FolderIcon, UploadIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FileTextIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { Facts } from '@/components/profile/facts'
-import { Ask, FileButton } from '@/components/profile/parts'
+import { Ask, FileButton, Row } from '@/components/profile/parts'
+import { Place } from '@/components/profile/place'
+import { Reference } from '@/components/profile/reference'
 import { ResumeEditor } from '@/components/profile/resume-editor'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { attempt } from '@/lib/attempt'
-import { canUseFolder, chooseResume, exportPart, importFile, pickFolder, reconnect, refresh, start, unsaved, useProfile } from '@/lib/profile'
+import { chooseResume, refresh, start, useProfile } from '@/lib/profile'
 
 const RESUMES = '.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.html,.tex,.png,.jpg,.jpeg'
 
@@ -36,52 +37,24 @@ export default function Profile() {
             <Place />
             <ResumeFile dirty={dirty} />
           </div>
-          <Tabs value={params.get('show') === 'facts' ? 'facts' : 'resume'} onValueChange={(show) => setParams(show === 'facts' ? { show } : {}, { replace: true })} className="gap-6">
+          <Tabs value={params.get('show') ?? 'resume'} onValueChange={(show) => setParams(show === 'resume' ? {} : { show }, { replace: true })} className="gap-6">
             <TabsList>
               <TabsTrigger value="resume" className="px-4">Resume</TabsTrigger>
               <TabsTrigger value="facts" className="px-4">Facts {!!profile.facts.length && <span className="tabular-nums opacity-60">{profile.facts.length}</span>}</TabsTrigger>
+              <TabsTrigger value="reference" className="px-4">Reference</TabsTrigger>
             </TabsList>
-            {/* Both stay in the page, so that nothing typed is lost by looking at the other. */}
+            {/* All stay in the page, so that nothing typed is lost by looking at another. */}
             <TabsContent value="resume" forceMount className="text-base data-[state=inactive]:hidden">
               {profile.resume
                 ? <ResumeEditor key={profile.version} resume={profile.resume} onDirty={(on) => { dirty.current = on }} />
                 : <p className="py-8 text-center text-sm text-muted-foreground">{profile.busy ?? 'Choose your resume to see and correct what was read from it.'}</p>}
             </TabsContent>
             <TabsContent value="facts" forceMount className="text-base data-[state=inactive]:hidden"><Facts facts={profile.facts} /></TabsContent>
+            <TabsContent value="reference" forceMount className="text-base data-[state=inactive]:hidden"><Reference /></TabsContent>
           </Tabs>
         </div>
       )}
     </div>
-  )
-}
-
-/** Where the profile is kept, and how to keep it. */
-function Place() {
-  const { phase, folder, resume, facts } = useProfile()
-  if (phase === 'locked') {
-    return (
-      <Row icon={<FolderIcon />} title="Open your folder again" text="Chrome needs your permission after a while.">
-        <Button onClick={() => attempt(reconnect)}>Reconnect folder</Button>
-        <Button variant="ghost" onClick={() => attempt(pickFolder)}>Choose another</Button>
-      </Row>
-    )
-  }
-  if (folder) {
-    return (
-      <Row icon={<FolderIcon />} title={`Saved in “${folder}”`} text="Choose the same folder in the extension, and both use the same profile.">
-        <Button variant="outline" onClick={() => attempt(pickFolder)}>Change folder</Button>
-      </Row>
-    )
-  }
-  const text = !resume && !facts.length ? 'Without a folder, your profile is lost when you close this tab.'
-    : unsaved() ? 'Not saved. What you do not export or put in a folder is lost when you close this tab.' : 'You exported everything. This tab still has a copy until you close it.'
-  return (
-    <Row icon={<FolderIcon />} title={canUseFolder ? 'Keep your profile in a folder' : 'This browser cannot save to a folder'} text={canUseFolder ? text : `${text} Chrome can use a folder.`}>
-      {canUseFolder && <Button onClick={() => attempt(pickFolder)}>Choose folder</Button>}
-      <FileButton accept=".json" onFile={(file) => attempt(() => importFile(file))}><UploadIcon />Import</FileButton>
-      {resume && <Button variant="outline" onClick={() => exportPart('resume')}><DownloadIcon />resume.json</Button>}
-      {!!facts.length && <Button variant="outline" onClick={() => exportPart('facts')}><DownloadIcon />facts.json</Button>}
-    </Row>
   )
 }
 
@@ -122,14 +95,3 @@ function ResumeFile({ dirty }: { dirty: { current: boolean } }) {
     </div>
   )
 }
-
-const Row = ({ icon, title, text, live, children }: { icon: ReactNode; title: string; text: string; live?: boolean; children: ReactNode }) => (
-  <section className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5 [&>svg]:size-5 [&>svg]:text-muted-foreground">
-    {icon}
-    <div className="min-w-0 flex-1 basis-60">
-      <h2 className="font-medium wrap-anywhere">{title}</h2>
-      <p className="text-sm text-muted-foreground" role={live ? 'status' : undefined}>{text}</p>
-    </div>
-    <div className="flex flex-wrap gap-2">{children}</div>
-  </section>
-)
