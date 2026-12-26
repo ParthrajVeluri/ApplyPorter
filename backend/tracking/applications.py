@@ -20,7 +20,7 @@ from backend.tracking.database import all_rows, database
 router = APIRouter()
 
 Status = Literal["applied", "interviewing", "offer", "rejected", "withdrawn"]
-Source = Literal["manual", "extension", "gmail"]
+Source = Literal["manual", "extension"]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000),
                  AfterValidator(lambda link: str(TypeAdapter(HttpUrl).validate_python(link)))]  # http or https only

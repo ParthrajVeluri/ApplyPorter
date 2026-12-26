@@ -533,12 +533,12 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "manual" | "extension" | "gmail";
+            source: "manual" | "extension";
             /**
              * Status Source
              * @enum {string}
              */
-            status_source: "manual" | "extension" | "gmail";
+            status_source: "manual" | "extension";
             /**
              * Created At
              * Format: date-time
@@ -976,7 +976,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            source: "manual" | "extension" | "gmail";
+            source: "manual" | "extension";
             /**
              * Again
              * @default false
@@ -1198,7 +1198,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "manual" | "extension" | "gmail";
+            source: "manual" | "extension";
             /**
              * Changed At
              * Format: date-time

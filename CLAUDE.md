@@ -56,7 +56,7 @@ See [docs/ai-and-costs.md](docs/ai-and-costs.md).
 - **The extension works without a login.** Only in-depth AI tasks need one: drafts of open questions, tailored resumes, cover letters and the knowledge base. So does the list of applications. Reading the resume, short factual answers and everything free do not. Python decides this (`in_depth` in `server.py`, `has_login()`), and an open question then stays blank and says that it needs a login.
 - **Do not put the server online before limits exist, per user and for visitors without a login.** Visitors cause AI costs too.
 - No MCP server: no AI app is involved in filling forms.
-- **Application status:** the user changes it in the portal. Later, optional and off by default: reading their email for updates, with the narrowest access, storing only the status, and with a way to turn it off.
+- **Application status:** the user changes it in the portal.
 - Not decided yet: the serverless provider.
 
 ## Dates and blocks on job pages

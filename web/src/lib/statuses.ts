@@ -9,4 +9,4 @@ export const STATUSES: { value: Status; label: string; color: string }[] = [
   { value: 'withdrawn', label: 'Withdrawn', color: 'var(--withdrawn)' },
 ]
 export const statusOf = (value: Status) => STATUSES.find((s) => s.value === value)!
-export const SOURCES = { manual: 'by you', extension: 'from the extension', gmail: 'from Gmail' }
+export const SOURCES = { manual: 'by you', extension: 'from the extension' }
