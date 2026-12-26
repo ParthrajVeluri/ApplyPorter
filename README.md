@@ -5,12 +5,12 @@ click **Fill this form** in the Chrome side panel; it fills in what it knows, dr
 questions, and says what it left for you. You check everything and submit it yourself. It never submits.
 
 It is a prototype that runs on your own computer: a small Python server, a Chrome extension, and a portal where you
-see every application and its status.
+see every application and its status, and fit your resume to a job.
 
 ## Set it up
 
 You need Python 3.12 or newer, Node.js 20.19 or newer, Docker, Chrome 123 or newer, and an [OpenAI key](https://platform.openai.com/api-keys).
-The commands are for Linux and WSL.
+The commands are for Linux and WSL. It works in English only.
 
 1. Install the libraries, and the tools that read resume files:
    ```sh
@@ -19,7 +19,7 @@ The commands are for Linux and WSL.
    sudo apt install poppler-utils tesseract-ocr libreoffice pandoc
    ```
    Poppler reads PDFs, Tesseract reads scans, and the other two read Word, HTML and LaTeX files.
-2. Get the small language model that compares questions (free, about 120 MB, runs on the processor):
+2. Get the small language model that compares questions (free, about 34 MB, runs on the processor):
    ```sh
    .venv/bin/python -m backend.language.similar
    ```
@@ -49,6 +49,15 @@ The commands are for Linux and WSL.
 3. Under **Fill**, click **Fill this form**.
 4. Check the page. Drafts have a blue outline until you review them. An orange outline means that a sentence
    may be made up.
+
+## Tailor your resume to a job
+
+1. In the portal, open **Profile** and choose the same folder. Under **Reference**, you can add other files
+   about your work, such as notes, certificates or a LinkedIn PDF. Click **Update knowledge base** to have them read.
+2. On a job page, click **Tailor resume** in the panel. The portal opens with a new resume for this job. It shows what each
+   statement is based on, and what the job asks for that you have not shown.
+3. Read and correct it, then click **Use in the form**, or save it as PDF or Word. You get a cover letter only if the
+   form has a place for one.
 
 ## Every day
 

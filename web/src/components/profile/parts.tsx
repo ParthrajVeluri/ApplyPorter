@@ -1,4 +1,4 @@
-// Small parts of the profile page: a question before something is lost, and a button for a file.
+// Small parts of the profile page: a question before something is lost, a button for a file, and a row.
 import type { ComponentProps, ReactNode } from 'react'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
@@ -44,3 +44,14 @@ export function FileButton({ accept, onFile, disabled, children, ...props }: Omi
     </Button>
   )
 }
+
+export const Row = ({ icon, title, text, live, children }: { icon: ReactNode; title: string; text: string; live?: boolean; children: ReactNode }) => (
+  <section className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5 [&>svg]:size-5 [&>svg]:text-muted-foreground">
+    {icon}
+    <div className="min-w-0 flex-1 basis-60">
+      <h2 className="font-medium wrap-anywhere">{title}</h2>
+      <p className="text-sm text-muted-foreground" role={live ? 'status' : undefined}>{text}</p>
+    </div>
+    <div className="flex flex-wrap gap-2">{children}</div>
+  </section>
+)

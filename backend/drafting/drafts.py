@@ -7,7 +7,7 @@ writes from them, and so that the user can compare.
 import json
 import re
 
-from nltk.tokenize.punkt import PunktSentenceTokenizer
+from nltk.tokenize.punkt import PunktParameters, PunktSentenceTokenizer
 
 from backend.ai import model
 from backend.ai.costs import asking, left_out, LimitReached
@@ -15,6 +15,7 @@ from backend.ai.prompts import DRAFT_PROMPT
 from backend.ai.replies import Drafts
 from backend.drafting.draft_warnings import draft_warnings, known_word, names_in
 from backend.filling.form import Answer, Sentence
+from backend.language.english import check_english
 from backend.language.labels import WORDS
 from backend.language.text import mentions, phrase, words
 from backend.profile.profile_lines import cited, describe, profile_lines, shared
@@ -23,6 +24,10 @@ MAX_POSTING = 4000  # characters of the job page used for drafts
 MAX_PAGE_TOP = 500  # characters of it used for factual answers, mainly the job's location
 WORDS_OF_DRAFT = 200  # on average
 LINE_OF_TEXT = 40  # words for a box with one line
+
+KNOWN_ENDINGS = PunktParameters()
+KNOWN_ENDINGS.abbrev_types.update(WORDS["abbreviation"])  # "B.A." does not end a sentence
+SPLITTER = PunktSentenceTokenizer(KNOWN_ENDINGS)
 
 
 # ---------- Asking for drafts ----------
@@ -47,7 +52,7 @@ def wanted_length(field):
 
 
 def draft_size(field):
-    """The tokens that a draft may take, also in languages that need more of them."""
+    """The tokens that a draft may take."""
     return 60 + int(draft_length(field) * 2.6)
 
 
@@ -83,6 +88,7 @@ def draft_answers(fields, profile, posting):
 
 def ask_drafts(fields, profile, posting):
     """Ask the model for these drafts in one call."""
+    check_english(" ".join([*(f.label for f in fields), posting]), "form")
     lines = profile_lines(profile, [f.label for f in fields])
     questions = [json.dumps({"id": str(i), "question": f.label[:1000], "length": wanted_length(f)}, ensure_ascii=False)
                  for i, f in enumerate(fields, 1)]
@@ -97,9 +103,9 @@ def ask_drafts(fields, profile, posting):
 
 # ---------- Reading what the model wrote ----------
 
-# The model's own line numbers, such as [R3,F1], [R3-R6] or [-].
-LINE = r"(?:[RF]?\d+(?:\s*[-–]\s*[RF]?\d+)?|[-–]|none)"
-MARK = re.compile(rf"[ \t]*\[\s*({LINE}(?:\s*[,;]\s*{LINE})*)\s*\]([.!?…。]?)", re.IGNORECASE)
+# The model's own line numbers, such as [R3,F1], [R3-R6] or [-]. In tailored resumes, K lines and E entries too.
+LINE = r"(?:[RFKE]?\d+(?:\s*[-–]\s*[RFKE]?\d+)?|[-–]|none)"
+MARK = re.compile(rf"[ \t]*\[\s*({LINE}(?:\s*[,;]\s*{LINE})*)\s*\]([.!?…]?)", re.IGNORECASE)
 
 
 def references_of(mark):
@@ -107,7 +113,7 @@ def references_of(mark):
     found = []
     for part in mark.replace(";", ",").replace("–", "-").split(","):
         first, dash, last = (x.strip() for x in part.partition("-"))
-        a, b = first.lstrip("RFrf"), last.lstrip("RFrf")
+        a, b = first.lstrip("RFKErfke"), last.lstrip("RFKErfke")
         if dash and a.isdecimal() and b.isdecimal() and 0 <= int(b) - int(a) < 50:
             found += [f"{first[:len(first) - len(a)] or 'R'}{n}" for n in range(int(a), int(b) + 1)]
         else:
@@ -129,7 +135,7 @@ def sentences_of(draft):
                 found[-1] = (found[-1][0] + lead, found[-1][1])
             # Sentences without a mark of their own share the next one.
             text = text.strip()
-            starts = [a for a, _ in PunktSentenceTokenizer().span_tokenize(text)] + [len(text)]
+            starts = [a for a, _ in SPLITTER.span_tokenize(text)] + [len(text)]
             references = references_of(mark[1]) if mark else None
             found += [(text[a:b], references) for a, b in zip(starts, starts[1:])]
         start = mark.end() if mark else 0

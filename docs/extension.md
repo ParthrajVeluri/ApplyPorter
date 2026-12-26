@@ -5,7 +5,7 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 | File | What it does |
 |---|---|
 | `manifest.json` | Name, permissions and icons |
-| [background.js](../extension/background.js) | Opens the panel when the user clicks the icon. That click also gives access to the tab |
+| [background.js](../extension/background.js) | Opens the panel when the user clicks the icon. That click also gives access to the tab. Passes the job to the portal, and the finished documents back |
 | [config.js](../extension/config.js) | The address of the server |
 
 ## The panel: `extension/panel/`
@@ -26,6 +26,7 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 | [learning.js](../extension/panel/learning.js) | Saves what the user filled in, and asks when it is unclear |
 | [job.js](../extension/panel/job.js) | The job's name, and a description from another page |
 | [account.js](../extension/panel/account.js) | The login of the panel |
+| [tailor.js](../extension/panel/tailor.js) | "Tailor resume": opens the portal with the job, and keeps the documents for this tab |
 | [submitted.js](../extension/panel/submitted.js) | "I submitted this": adds the job to the list of applications, only after that click |
 | [storage.js](../extension/panel/storage.js) | Connects `shared/files.js` to the panel |
 | [shared/files.js](../extension/shared/files.js) | The profile in memory, and files in the folder. The portal uses `shared/` too |
@@ -96,4 +97,4 @@ Supabase needs it for the login with Google.
 ## Changing the server's address
 
 Change it in `config.js` and in `host_permissions` in `manifest.json`. Add the host to `hosts` in
-`applyporter.config`.
+`applyporter.config`. If the portal moves, change its address under `externally_connectable` in `manifest.json` too.

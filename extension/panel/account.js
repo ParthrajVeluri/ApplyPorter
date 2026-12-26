@@ -107,6 +107,9 @@ export function setUpLoginForm() {
   };
 }
 
+// Opens a page of the portal in a new tab.
+export const openPortal = (path) => chrome.tabs.create({ url: portal + path });
+
 // Says something with a link to the portal below it.
 export function linkToPortal(text, number) {
   const link = element("a", text, "link");

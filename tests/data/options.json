@@ -75,26 +75,6 @@
  ],
  "test": [
   [
-   "¿Cuál es tu género?",
-   "gender",
-   {
-    "Mujer": "woman",
-    "Hombre": "man",
-    "No binario": "nonbinary",
-    "Prefiero no responder": "prefers_not_to_answer"
-   }
-  ],
-  [
-   "Geschlecht",
-   "gender",
-   {
-    "weiblich": "woman",
-    "männlich": "man",
-    "divers": "nonbinary",
-    "keine Angabe": "prefers_not_to_answer"
-   }
-  ],
-  [
    "Gender identity",
    "gender",
    {
@@ -123,15 +103,6 @@
     "I have a disability (or previously had one)": "yes",
     "I'm not disabled": "no",
     "No answer": "prefers_not_to_answer"
-   }
-  ],
-  [
-   "Haben Sie eine Behinderung?",
-   "disability",
-   {
-    "Ja": "yes",
-    "Nein": "no",
-    "Möchte ich nicht angeben": "prefers_not_to_answer"
    }
   ],
   [

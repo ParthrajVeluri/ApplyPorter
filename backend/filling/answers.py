@@ -13,10 +13,11 @@ from backend.drafting.drafts import (
     check_draft, draft_size, is_open, job_text, MAX_PAGE_TOP, MAX_POSTING, reused_draft,
     wanted_length)
 from backend.filling.checks import check_answer
-from backend.filling.form import Answer, ASK_ONCE, CHOICES, ONLY_YOU, OTHER_COUNTRY
-from backend.filling.known_answers import answer_files, known_answer
+from backend.filling.form import Answer, ASK_ONCE, CHOICES, ONLY_YOU, OTHER_COUNTRY, Sentence
+from backend.filling.known_answers import answer_files, asks_for_letter, known_answer
 from backend.filling.self_id import answer_self_id, decline_self_id, is_labelled, self_id_kind
 from backend.filling.simple_fields import key_of, plain
+from backend.language.english import check_english
 from backend.language.labels import WORDS
 from backend.language.text import mentions, phrase
 from backend.profile.facts import usable
@@ -24,6 +25,7 @@ from backend.profile.profile_lines import profile_lines, shared
 from backend.settings import provider
 
 QUESTIONS = 30  # most questions in one model call
+LABELS_ENOUGH = 40  # characters of all questions together that show in which language a form is
 LONG_LIST = 60  # longer option lists (countries, schools) are matched by Python instead
 
 
@@ -34,9 +36,11 @@ def drafts_at_once():
 
 def answer_fields(fields, profile, posting=""):
     """Return one checked Answer per field."""
+    check_english(" ".join(f.label for f in fields), "form", LABELS_ENOUGH)
+    check_english(posting, "job page")
     answers = without_model(fields, profile, posting)
     if files := [f for f in fields if f.kind == "file"]:
-        answers.update({a.id: a for a in answer_files(files)})
+        answers.update({a.id: a for a in answer_files(files, bool(profile.letter))})
     answers.update(answer_personal([f for f in fields if f.id not in answers], profile))
     answers.update(answer_with_model([f for f in fields if f.id not in answers], profile, posting))
     return [answers[f.id] for f in fields]
@@ -55,6 +59,10 @@ def without_model(fields, profile, posting):
         if signing and key_of(field) in ("name", "full_name") and not field.section:
             # A name next to the date of today is a signature.
             answers[field.id] = Answer(id=field.id, status="blank", reason=ONLY_YOU["signature"], category="signature")
+        elif profile.letter and asks_for_letter(field) and len(profile.letter) <= (field.max_length or len(profile.letter)):
+            answers[field.id] = Answer(id=field.id, status="draft", values=[profile.letter], category="opinion", reused=True,
+                                       reason="The cover letter that you reviewed for this job",
+                                       sentences=[Sentence(text=profile.letter)])
         elif answer := reused_draft(field, profile, posting) or known_answer(field, profile, keys):
             answers[field.id] = answer
     return answers

@@ -4,18 +4,13 @@
 // them, and afterwards checks what the page shows. If it cannot tell day from month, it says so.
 const dates = (() => {
   const PARTS = ["year", "month", "day"];
-  const LANGUAGES = [...new Set([document.documentElement.lang, navigator.language, "en", "es", "fr", "de", "it", "pt", "nl", "pl"]
-    .filter((l) => { try { return l && Intl.getCanonicalLocales(l); } catch { return false; } }))];
   const plain = (text) => clean(text).toLowerCase().replace(/\.$/, "");
 
-  // Name of a month -> its number, in the page's language and the common ones.
+  // Name of a month -> its number.
   const MONTHS = new Map();
-  for (const language of LANGUAGES) for (const month of ["long", "short"]) for (const more of [{}, { day: "numeric" }]) {
-    const format = new Intl.DateTimeFormat(language, { month, ...more, timeZone: "UTC" });
-    for (let i = 0; i < 12; i++) {
-      const name = plain(format.formatToParts(Date.UTC(2024, i, 1)).find((p) => p.type === "month").value);
-      if (/\p{L}/u.test(name) && !MONTHS.has(name)) MONTHS.set(name, i + 1);
-    }
+  for (const month of ["long", "short"]) {
+    const format = new Intl.DateTimeFormat("en", { month, timeZone: "UTC" });
+    for (let i = 0; i < 12; i++) MONTHS.set(plain(format.format(Date.UTC(2024, i, 1))), i + 1);
   }
   MONTHS.set("sept", 9);
   const wordsOf = (text) => clean(text).toLowerCase().match(/\p{L}+|\d+/gu) || [];
@@ -36,7 +31,7 @@ const dates = (() => {
 
   // ---------- One box: which format it wants ----------
 
-  const Y = "yyyy|jjjj|aaaa|rrrr|åååå|гггг|yy", M = "m{1,4}|м{1,2}", D = "dd?|tt|jj|gg|дд", S = "[\\s./,\\-]{0,2}";
+  const Y = "yyyy|yy", M = "m{1,4}", D = "dd?", S = "[\\s./,\\-]{0,2}";
   const MASKS = [[D, M, Y], [M, D, Y], [Y, M, D], [M, Y], [Y, M]].map((p, i) => [
     [["day", "month", "year"], ["month", "day", "year"], ["year", "month", "day"], ["month", "year"], ["year", "month"]][i],
     new RegExp(`(?<![\\p{L}\\p{N}])${p.map((x) => `(${x})`).join(`(${S})`)}(?![\\p{L}\\p{N}])`, "iu")]);
@@ -68,7 +63,7 @@ const dates = (() => {
       let text = String(date[part]);
       if (part === "year") text = size === 2 ? text.slice(-2) : text;
       else if (part === "month" && size > 2) {
-        text = new Intl.DateTimeFormat(document.documentElement.lang || "en", { month: size === 3 ? "short" : "long", timeZone: "UTC" }).format(Date.UTC(2024, date.month - 1, 1));
+        text = new Intl.DateTimeFormat("en", { month: size === 3 ? "short" : "long", timeZone: "UTC" }).format(Date.UTC(2024, date.month - 1, 1));
       } else text = text.padStart(size, "0");
       return (i ? separators[i - 1] : "") + text;
     }).join("");
@@ -88,7 +83,7 @@ const dates = (() => {
   }
 
   const PICKER = /date-?_?picker|datepicker|flatpickr|date-?input|calendar/i;
-  const CALENDAR_BUTTON = /calendar|kalender|calendrier|calendario|calendário|choose date|pick a date|select date|open date/i;
+  const CALENDAR_BUTTON = /calendar|choose date|pick a date|select date|open date/i;
   const classOf = (el) => String(el?.getAttribute?.("class") || "");
   // The button next to a box that opens a calendar, or null.
   function calendarButton(el) {
@@ -103,8 +98,7 @@ const dates = (() => {
 
   // ---------- Finding date fields ----------
 
-  const NAMES = { month: /^(mm?|month|monat|mes|mois|mese|mês|maand|miesiąc)$/i, day: /^(dd?|tt|jj|gg|day|tag|día|jour|giorno|dia|dag|dzień)$/i,
-    year: /^(yyyy|jjjj|aaaa|rrrr|year|jahr|año|année|anno|ano|jaar|rok)$/i };
+  const NAMES = { month: /^(mm?|month)$/i, day: /^(dd?|day)$/i, year: /^(yyyy|year)$/i };
   const PARTED = "input, select, [role=spinbutton]";
 
   // Which part of a date a control is for: "year", "month", "day" or null.
@@ -131,7 +125,7 @@ const dates = (() => {
   }
 
   // The text with which a page announces the value, such as "current value is MM/YYYY".
-  const ANNOUNCED = /(^|\s)((mm|dd|tt|jj|\d{1,2})[\s./-]*)*(yyyy|jjjj|aaaa|\d{4})$/i;
+  const ANNOUNCED = /(^|\s)((mm|dd|\d{1,2})[\s./-]*)*(yyyy|\d{4})$/i;
   const GROUPS = "fieldset, [role=group], [role=radiogroup]";
   // The question that a date field asks.
   function nameOf(members, controls) {
@@ -197,10 +191,10 @@ const dates = (() => {
       const button = calendarButton(el);
       const picker = PICKER.test(`${classOf(el)} ${classOf(el.parentElement)} ${classOf(el.parentElement?.parentElement)}`) || !!button;
       if (!mask && !picker || el.readOnly && !picker && !el.getAttribute("aria-haspopup")) continue;
-      const size = mask?.order.length ?? (/month|monat|mois|\bmes\b|mese/i.test(el.placeholder) ? 2 : 3);
+      const size = mask?.order.length ?? (/month/i.test(el.placeholder) ? 2 : 3);
       const name = nameOf([el], controls) || el.name || el.id;
       dates.push({ el, members: [el], mask, picker, kind: size === 3 ? "date" : "month",
-        label: clean(name.replace(/\(?\s*(mm|dd|yyyy|tt|jj|aaaa)([\s./-]+(mm|dd|yyyy|tt|jj|jjjj|aaaa)){1,2}\s*\)?/i, " ")) });
+        label: clean(name.replace(/\(?\s*(mm|dd|yyyy)([\s./-]+(mm|dd|yyyy)){1,2}\s*\)?/i, " ")) });
     }
     return dates;
   }
@@ -398,8 +392,7 @@ const dates = (() => {
     }
     const found = wordsOf(text.join(" "));
     const year = yearBox ? digits(yearBox.tagName === "SELECT" ? yearBox.selectedOptions[0].textContent : yearBox.value) : Number(found.find((w) => /^(19|20|21)\d\d$/.test(w))) || null;
-    const month = monthBox ? MONTHS.get(plain(monthBox.selectedOptions[0]?.textContent)) : found.map((w) => MONTHS.get(w)).find(Boolean) ||
-      Number(/(?<!\d)(\d{1,2})\s*月/.exec(text.join(" "))?.[1]) || null;
+    const month = monthBox ? MONTHS.get(plain(monthBox.selectedOptions[0]?.textContent)) : found.map((w) => MONTHS.get(w)).find(Boolean) || null;
     return year && (month || months) ? { year, month: month || 1, monthBox, yearBox } : null;
   }
 
@@ -414,10 +407,10 @@ const dates = (() => {
 
   // The same, for a button inside this box.
   function arrowIn(root, forward, year) {
-    const word = forward ? /next|forward|right|nächst|suivant|siguiente|successiv|prossim|próxim|volgend|następn|[›»→]|^>+$/i : /prev|back|left|vorher|zurück|précéd|anterior|precedent|vorig|poprzed|[‹«←]|^<+$/i;
+    const word = forward ? /next|forward|right|[›»→]|^>+$/i : /prev|back|left|[‹«←]|^<+$/i;
     const found = [...root.querySelectorAll("button, a, [role=button], th, span, div, i, svg")].filter((b) => visible(b) && !isDay(b) && clean(b.textContent).length < 25 &&
       word.test([b.getAttribute("aria-label"), b.getAttribute("title"), classOf(b), b.dataset?.action, clean(b.textContent)].join(" ")) && !/disabled/i.test(classOf(b)) && !b.disabled);
-    const ofYear = (b) => /year|jahr|année|año|anno|ano\b|super|double|[«»]|<<|>>/i.test([b.getAttribute("aria-label"), b.getAttribute("title"), classOf(b), clean(b.textContent)].join(" "));
+    const ofYear = (b) => /year|super|double|[«»]|<<|>>/i.test([b.getAttribute("aria-label"), b.getAttribute("title"), classOf(b), clean(b.textContent)].join(" "));
     const right = found.filter((b) => ofYear(b) === year);
     return right.find((b) => b.matches("button, a, th, [role=button]")) || right[0] || null;
   }
@@ -510,10 +503,11 @@ const dates = (() => {
     if (date.picker && await pickInCalendar(date, iso) && right()) return "";
     if (el.tagName === "BUTTON" || el.readOnly) return "The date could not be chosen in the page's calendar";
     if (date.mask) return "The page changed or refused the date";
-    // The page does not say what comes first, so its language has to, if that is clear.
-    const lang = document.documentElement.lang;
-    if (!/[-_]/.test(lang) && (!lang || /^en/i.test(lang)) && wanted.day <= 12 && wanted.day !== wanted.month) return "The page does not say whether the day or the month comes first";
-    const pieces = new Intl.DateTimeFormat(lang.replace("_", "-") || "en-US", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }).formatToParts();
+    // The page does not say what comes first, so its kind of English has to, such as en-GB.
+    const lang = document.documentElement.lang.replace("_", "-");
+    const clear = /^en-[a-z]{2}$/i.test(lang);
+    if (!clear && wanted.day <= 12 && wanted.day !== wanted.month) return "The page does not say whether the day or the month comes first";
+    const pieces = new Intl.DateTimeFormat(clear ? lang : "en-US", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }).formatToParts();
     const order = pieces.filter((p) => PARTS.includes(p.type)).map((p) => p.type);
     const separators = pieces.slice(1).filter((p) => p.type === "literal").map((p) => p.value).slice(0, 2);
     const mask = { order, tokens: order.map((p) => p === "year" ? "yyyy" : p === "month" ? "mm" : "dd"), separators };

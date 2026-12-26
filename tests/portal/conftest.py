@@ -1,5 +1,6 @@
 """What the tests of logins, the portal and the list of applications share. They use the real Supabase
 on this computer, and are skipped if it does not run: npm --prefix web run supabase."""
+import fcntl
 import os
 import re
 import shutil
@@ -111,8 +112,12 @@ def portal(server_port):
     out = f"/tmp/applyporter-portal-{port}"
     vite = [str(ROOT / "web/node_modules/.bin/vite")]
     place = {"cwd": ROOT / "web", "env": os.environ | {"API_URL": f"http://localhost:{server_port}"}}
-    subprocess.run([*vite, "build", "--outDir", out], check=True, capture_output=True, **place)
-    running = subprocess.Popen([*vite, "preview", "--outDir", out, "--port", str(port)], stdout=subprocess.DEVNULL, **place)
+    with open("/tmp/applyporter-portal.lock", "w") as lock:  # Vite refuses two builds at the same time
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run([*vite, "build", "--outDir", out], check=True, capture_output=True, **place)
+    # each test run shows its own folder at its own port, so several previews can run together
+    preview = [*vite, "preview", "--bypass-lock", "--strictPort", "--outDir", out, "--port", str(port)]
+    running = subprocess.Popen(preview, stdout=subprocess.DEVNULL, **place)
     address = f"http://localhost:{port}"
     before = settings()["server"]["portal"]
     settings()["server"]["portal"] = address

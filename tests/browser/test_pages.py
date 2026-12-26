@@ -413,15 +413,15 @@ def test_every_kind_of_date(scan_page):
             if problem := page.evaluate("([id, value]) => applyPorter.fill(id, [value])", [f["id"], value]):
                 wrong[name] = problem
     assert wrong == {"Unclear date": "The page does not say whether the day or the month comes first"}
-    expected = {"native": "2027-02-03", "nativemonth": "2019-11", "us": "02/03/2027", "gb": "03/02/2027", "de": "03.02.2027",
-                "fr": "03/02/2027", "iso": "2027-02-03", "words": "03 Feb 2027", "short": "11/19", "compact": "20270203",
+    expected = {"native": "2027-02-03", "nativemonth": "2019-11", "us": "02/03/2027", "gb": "03/02/2027", "dots": "03.02.2027",
+                "iso": "2027-02-03", "words": "03 Feb 2027", "short": "11/19", "compact": "20270203",
                 "example": "03.02.2027", "inlabel": "03-02-2027", "described": "11/2019", "typed": "02/03/2027", "sd": "03", "sm": "02",
                 "sy": "2027", "dd": "3", "dm": "1", "dy": "2027", "segments": "2/3/2027", "cal": "2027-02-03", "btn": "2027-02-03",
                 "unclear": "", "time": "", "nodate": ""}
     assert page.evaluate("found()") == expected
     # What was entered can be read again, as the user's own dates have to be learned.
     again = {f["label"]: f["value"] for f in page.evaluate("applyPorter.scan(true)")}
-    assert {again[n] for n in ("American date", "British date", "German date", "Compact date", "Split date", "Segment date", "Dropdown date")} == {"2027-02-03"}
+    assert {again[n] for n in ("American date", "British date", "Dotted date", "Compact date", "Split date", "Segment date", "Dropdown date")} == {"2027-02-03"}
     assert again["Short date"] == again["Described date"] == "2019-11"
     assert fields["Date in label"]["kind"] == "date" and fields["Update comments"]["kind"] == "text"
 

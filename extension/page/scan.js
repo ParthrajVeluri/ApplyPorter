@@ -56,7 +56,7 @@ const comboBox = (el) => el.closest("[data-automation-id=multiSelectContainer]")
   el.closest("[class*=control]") || el.parentElement;
 const chipsOf = (el) => [...comboBox(el).querySelectorAll(CHIPS)].map((c) => clean(c.textContent)).filter(Boolean);
 // What a dropdown shows before anything is chosen, such as "Select One".
-const PLACEHOLDER = /^[\W_]*$|^(please |bitte )?(select|choose|pick|auswählen|wählen|seleccion|selecion|elegir|elija|sélectionne|choisi|selezion|scegli|kies)/i;
+const PLACEHOLDER = /^[\W_]*$|^(please )?(select|choose|pick)/i;
 // What a dropdown or search field shows as chosen, or "".
 function comboValue(el) {
   if (el.matches(MENU_BUTTON)) {

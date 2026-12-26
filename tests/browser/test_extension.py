@@ -465,8 +465,9 @@ def test_questions_about_learned_answers(browser):
     # A similar question, once as the same fact and once as another one.
     answer_by_hand(panel, {"label": "What is your notice period?", "values": ["a week"], "category": "fact"})
     expect(item("Saved: Notice period: a week")).to_have_count(1)
-    for value, button in (("a month", "Update it"), ("a year", "Save separately")):
-        answer_by_hand(panel, {"label": f"Your notice period in weeks or months ({button})", "values": [value], "category": "fact"})
+    for label, value, button in (("How long is the notice you must give?", "a month", "Update it"),
+                                 ("How many weeks of notice must you give?", "a year", "Save separately")):
+        answer_by_hand(panel, {"label": label, "values": [value], "category": "fact"})
         item("Is this the same").get_by_role("button", name=button).click()
         expect(item("Is this the same")).to_have_count(0)
     facts = [f for f in facts_of(panel) if "otice" in f["topic"]]

@@ -7,7 +7,7 @@ import { server } from "./server.js";
 export const context = { profile: null, posting: "" };
 
 // The parts of a field that the server knows.
-const forServer = ({ id, label, kind, options, required, max_length, field, autocomplete, group, section, row, wanted }) =>
+export const forServer = ({ id, label, kind, options, required, max_length, field, autocomplete, group, section, row, wanted }) =>
   ({ id, label, kind, options, required, max_length, field, autocomplete, group, section, row, wanted });
 
 // path: "/answers" or "/draft". used: the count of the page, or a separate one.

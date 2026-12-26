@@ -108,7 +108,7 @@ def test_work_permission_is_only_for_the_same_country(monkeypatch, profile, aske
 
 
 @pytest.mark.parametrize("label, status", [
-    ("Upload résumé", "attach"), ("Lebenslauf hochladen", "attach"), ("Autofill from resume", "blank"),
+    ("Upload résumé", "attach"), ("Autofill from resume", "blank"),
     ("Cover letter", "blank"), ("Reference letter", "blank"), ("File 7", "blank")])
 def test_only_the_resume_is_attached(monkeypatch, profile, label, status):
     monkeypatch.setattr(model, "chat", no_model)

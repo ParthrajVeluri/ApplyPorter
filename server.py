@@ -18,11 +18,12 @@ import traceback
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
+from typing import Annotated
 
 import uvicorn
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from backend.accounts.login import login_details, may_use_ai
 from backend.ai.costs import spending
@@ -33,7 +34,14 @@ from backend.filling.form import Fact, Field, Profile
 from backend.filling.simple_fields import entries_of, section_kind
 from backend.language import similar
 from backend.profile.learning import Observation, classify, learn, tidy
-from backend.profile.resume_reader import ask_model, check, read_text
+from backend.knowledge.join import Correction, FileEntries, Joined, join
+from backend.knowledge.read_file import read_file, Statement
+from backend.profile.resume_reader import ask_model, check, read_pages
+from backend.filling.known_answers import asks_for_letter
+from backend.tailoring.check_file import lost_values
+from backend.tailoring.score import coverage, forget, score, Term
+from backend.tailoring.plan import Asked
+from backend.tailoring.tailor import tailor, tailor_letter
 from backend.settings import ROOT, UNAVAILABLE, AppError, in_dev_mode, model_name, provider, settings
 from backend.tracking import applications
 
@@ -51,6 +59,22 @@ class ResumeFile(BaseModel):
     """A resume to read."""
     name: str
     data: str  # base64
+
+
+class ReferenceFile(ResumeFile):
+    """A file of the reference folder to read."""
+    person: str = ""  # the user's name, as a file can also name other people
+
+
+class FinishedFile(ResumeFile):
+    """A saved resume, and what a program that reads it must find."""
+    values: list[str]
+
+
+class JoinRequest(BaseModel):
+    """What was read from each file, and what the user corrected."""
+    files: list[FileEntries]
+    corrections: list[Correction] = []
 
 
 class Page(BaseModel):
@@ -110,6 +134,36 @@ class TidyRequest(Numbers):
 class ClassifyRequest(BaseModel):
     """Topics of facts, to find out which are private."""
     topics: dict[str, str]  # fact id -> topic, never the value
+
+
+class Job(BaseModel):
+    """The job that a resume is tailored to."""
+    company: str = ""
+    title: str = ""
+
+
+class ScoreRequest(BaseModel):
+    """A resume as the user edited it, and what the job asks for."""
+    terms: list[Term]
+    points: list[str]  # the statements, titles and degrees
+    rest: list[str]  # the skills
+
+
+class TailorRequest(BaseModel):
+    """What a tailored resume is made from."""
+    profile: Profile
+    job: Job
+    posting: str
+    entries: list[Joined] = []  # the knowledge base
+    other: list[Statement] = []
+    letter: bool = False  # whether the application has a place for a cover letter
+    before: Asked | None = None  # what an earlier resume for the same job found on its page
+    why: Annotated[str, StringConstraints(max_length=600)] = ""  # the user's own reason for this job, for /letter
+
+
+class LetterRequest(BaseModel):
+    """The fields of a form, to find out whether it asks for a cover letter."""
+    fields: list[Field]
 
 
 # ---------- Who may use the server, and what goes wrong ----------
@@ -189,18 +243,77 @@ def health():
             "questions": 6 if local else QUESTIONS, "drafts": 1 if local else 10, **details}
 
 
-@app.post("/resume", dependencies=LOGIN)
-def resume(file: ResumeFile):
-    """Turn a resume into JSON, and list what may be wrong or missing in it."""
+def pages_of_file(file):
+    """The text of an uploaded file, page by page, without a model."""
     try:
         data = base64.b64decode(file.data, validate=True)
     except binascii.Error:
         raise AppError("the file did not arrive intact")
-    # The command-line tools that read resumes need a real file; it is deleted right away.
+    # The command-line tools that read files need a real one; it is deleted right away.
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / ("resume" + Path(file.name).suffix.lower())
         path.write_bytes(data)
-        text = read_text(path)
+        return read_pages(path)
+
+
+@app.post("/knowledge/read", dependencies=LOGIN)
+def read_reference(file: ReferenceFile):
+    """What one file of the reference folder says about the user. One request for each file."""
+    pages = pages_of_file(file)
+    with model_work(limited=True, most=settings()["openai"]["cents_per_file"] or None) as spent:
+        found = read_file(file.name, pages, file.person)
+    return {**found.model_dump(), **used(spent)}
+
+
+@app.post("/knowledge/join", dependencies=LOGIN)
+def join_files(request: JoinRequest):
+    """One list of entries from all files. No model is asked."""
+    entries, other = join(request.files, request.corrections)
+    return {"entries": entries, "other": other}
+
+
+@app.post("/check-file", dependencies=LOGIN)
+def check_file(file: FinishedFile):
+    """Read a finished resume back as an employer's system would. No model is asked."""
+    return {"lost": lost_values(pages_of_file(file), file.values)}
+
+
+@app.post("/asks-for-letter", dependencies=LOGIN)
+def letter_field(request: LetterRequest):
+    """Whether one of the fields is for a cover letter. No model is asked."""
+    return {"letter": any(asks_for_letter(field) for field in request.fields)}
+
+
+@app.post("/tailor", dependencies=LOGIN)
+def tailored(request: TailorRequest):
+    """Build the resume for a job, with a cover letter if the application asks for one."""
+    with model_work(limited=True, pages=True, most=settings()["openai"]["cents_per_tailoring"] or None) as spent:
+        found = tailor(request.profile, request.entries, request.other, request.job, request.posting, request.letter, request.before)
+    return {**found.model_dump(), **used(spent)}
+
+
+@app.post("/letter", dependencies=LOGIN)
+def letter_again(request: TailorRequest):
+    """Write only the cover letter again, with the user's own reason for this job."""
+    with model_work(limited=True, pages=True, most=settings()["openai"]["cents_per_tailoring"] or None) as spent:
+        found = tailor_letter(request.profile, request.entries, request.other, request.job, request.posting, request.why, request.before)
+    return {"letter": found, **used(spent)}
+
+
+@app.post("/score", dependencies=LOGIN)
+def scored(request: ScoreRequest):
+    """How well an edited resume matches the job. No model is asked."""
+    try:
+        return {"score": round(score(request.terms, request.points, request.rest), 3),
+                "found": coverage(request.terms, request.points, request.rest)}
+    finally:
+        forget()
+
+
+@app.post("/resume", dependencies=LOGIN)
+def resume(file: ResumeFile):
+    """Turn a resume into JSON, and list what may be wrong or missing in it."""
+    text = "\n".join(pages_of_file(file)).strip()
     with model_work() as spent:
         result = ask_model(text)
     invented, missing = check(result, text)

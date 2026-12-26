@@ -47,6 +47,7 @@ class Profile(BaseModel):
     resume: dict
     facts: list[Fact] = []
     drafts: list[SavedDraft] = []
+    letter: str = ""  # the cover letter that the user reviewed for this job
     decline: bool = True  # choose "prefer not to answer" where the user saved no answer
 
 
@@ -80,7 +81,7 @@ class Answer(BaseModel):
     """What to do with one field."""
     id: str
     status: Literal["fill", "attach", "draft", "blank"]
-    values: list[str] = []
+    values: list[str] = []  # for "attach": ["letter"] if it is the cover letter
     sources: list[str] = []  # the resume lines and facts it is based on
     reason: str = ""  # why it was left blank, or something to know about a draft
     sentences: list[Sentence] = []  # of a draft

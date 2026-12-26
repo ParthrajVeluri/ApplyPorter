@@ -13,8 +13,10 @@ import { cancelRequest, server, serverInfo } from "./server.js";
 import { refresh } from "./profile.js";
 import { profile } from "./storage.js";
 import { noteJob, offerToAdd } from "./submitted.js";
+import { documentsHere } from "./tailor.js";
 
 let stopped = false;
+let tailored = null; // documents that were made for this job, or null
 let watched = []; // frames of the page where the user clicked Fill
 
 const progress = (text) => { $("progress").textContent = text; };
@@ -69,6 +71,7 @@ async function fillForm() {
   if (step) $("step").textContent = `Step ${step.now} of ${step.total}`;
   await startCounting(await page(0, "address"), step);
   await noteJob();
+  tailored = await documentsHere();
   const most = await collectContext();
   const fields = await scan(frames);
   if (fields.length < 3) await offerAccess(() => $("fill").click());
@@ -100,13 +103,14 @@ async function collectContext() {
   const { questions, drafts } = await serverInfo();
   await classifyFacts();
   context.profile = { resume: profile.resume, facts: profile.facts.filter((f) => f.topic && f.value),
-    drafts: savedDrafts, decline: $("decline").checked };
+    drafts: savedDrafts, letter: tailored?.letterText || "", decline: $("decline").checked };
   return { questions, drafts };
 }
 
 // The resume goes first, because some sites read it and fill in fields themselves.
 async function attachResume(work, fields) {
-  const files = fields.filter((f) => f.kind === "file" && !f.value);
+  const replaced = (f) => tailored && f.value === profile.file?.name; // attached before it was tailored
+  const files = fields.filter((f) => f.kind === "file" && (!f.value || replaced(f)));
   if (!files.length || stopped) return;
   progress("Attaching your resume…");
   await answerBatch(work, files);
@@ -172,7 +176,7 @@ async function writeDrafts({ drafts, most }) {
 async function useAnswer(field, answer) {
   if (answer.status === "draft") return enterDraft(field, answer);
   if (answer.status === "blank") return showBlank(field, answer);
-  if (answer.status === "attach") return attach(field);
+  if (answer.status === "attach") return attach(field, answer.values[0] === "letter");
   const { values, sources } = answer;
   if (field.kind === "search") return searchForAll(field, values, sources);
   const problem = await page(field.frameId, "fill", field.inPage, values);
@@ -187,12 +191,13 @@ function showBlank(field, answer) {
   show("blank", field, "", [answer.reason], answer.may_draft ? { "Draft this": () => draftThis(field) } : {});
 }
 
-// Attaches the resume file to a field.
-async function attach(field) {
-  if (!$("attach").checked) return show("blank", field, "", ["You chose not to attach your resume"]);
-  if (!profile.file) return show("blank", field, "", ["Choose your resume file in the panel first"]);
-  const problem = await page(field.frameId, "attach", field.inPage, profile.file);
-  return problem ? show("blank", field, "", [problem]) : show("filled", field, profile.file.name);
+// Attaches the resume, or the cover letter, to a field.
+async function attach(field, letter) {
+  if (!letter && !$("attach").checked) return show("blank", field, "", ["You chose not to attach your resume"]);
+  const file = letter ? tailored?.letter : tailored?.resume || profile.file;
+  if (!file) return show("blank", field, "", ["Choose your resume file in the panel first"]);
+  const problem = await page(field.frameId, "attach", field.inPage, file);
+  return problem ? show("blank", field, "", [problem]) : show("filled", field, file.name);
 }
 
 // Enters several values, such as skills, in a field that suggests answers while one types.

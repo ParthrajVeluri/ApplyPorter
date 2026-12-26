@@ -1,7 +1,7 @@
 """Finds questions with a similar meaning, for free, on a processor and without PyTorch.
 
 The Sentence Transformers model turns a text into numbers so that texts with a similar meaning
-are close together, also in different languages. It runs with ONNX Runtime in a compact form,
+are close together. It runs with ONNX Runtime in a compact form,
 because the server has little memory and must start fast. It keeps nothing except the examples
 from form_labels.json.
 
@@ -27,17 +27,17 @@ from backend.settings import DATA, ROOT
 
 FILES = ROOT / "models"
 EXAMPLES = DATA / "example_numbers.json"  # the examples as numbers, so that a start is fast
-SOURCE = ("https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/"
-          "resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/")
+SOURCE = ("https://huggingface.co/sentence-transformers/all-MiniLM-L12-v2/"
+          "resolve/a50ef00143b4d5391434df20ae11632588ac25be/")
 CHECKSUMS = {
-    "onnx/model_quint8_avx2.onnx": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f",
-    "tokenizer.json": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+    "onnx/model_quint8_avx2.onnx": "3c5e33c478496a43413086336955119154d56f3c3d0dccadb484041dc1ce762d",
+    "tokenizer.json": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
 }
 
 # Limits, from 0 (nothing in common) to 1. Set with the "tune" questions in tests/data/questions.json.
-KNOWN = 0.5  # less than this is not like any example
-MARGIN = 0.08  # how far the best kind must be ahead of the others
-SAME = 0.72  # two questions may be about the same fact
+KNOWN = 0.4  # less than this is not like any example
+MARGIN = 0.05  # how far the best kind must be ahead of the others
+SAME = 0.7  # two questions may be about the same fact
 
 LONGEST = 128  # tokens in a text
 
@@ -80,7 +80,9 @@ def open_model():
     # The file is optimized already, so doing it again would only slow down the start.
     options.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_DISABLE_ALL
     session = onnxruntime.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
-    return Tokenizer.from_file(str(tokenizer)), session
+    reader = Tokenizer.from_file(str(tokenizer))
+    reader.no_padding()  # its file fills each text up to 128 tokens, which would count as words here
+    return reader, session
 
 
 def group(name):
@@ -115,6 +117,7 @@ def numbers(model, texts):
 # that a long list of facts is not calculated again for every form. Nothing is kept here.
 
 MANY = 50  # fewer are calculated again faster than they are saved
+MADE_BY = "L12en:"  # change this with the model, so that numbers of another one are not used
 
 _known = ContextVar("known", default=None)
 
@@ -123,12 +126,15 @@ def pack(rows, small=True):
     """The numbers as text. The small form is good enough for finding facts."""
     import numpy as np
     rows = np.round(rows * 127).astype(np.int8) if small else rows.astype(np.float16)
-    return base64.b64encode(rows.tobytes()).decode()
+    return MADE_BY + base64.b64encode(rows.tobytes()).decode()
 
 
 def unpack(text, small=True):
     """The reverse of pack()."""
     import numpy as np
+    maker, _, text = text.rpartition(":")
+    if f"{maker}:" != MADE_BY:
+        raise ValueError("made by another model")
     rows = np.frombuffer(base64.b64decode(text), dtype=np.int8 if small else np.float16).reshape(-1, 384).astype(np.float32)
     return rows / np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-6)
 

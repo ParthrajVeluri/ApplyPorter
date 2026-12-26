@@ -1,4 +1,4 @@
-"""Reading dates as people write them, in many languages. What a text leaves open stays open:
+"""Reading dates as people write them. What a text leaves open stays open:
 01/05/2027 can be January or May, so it gives only the year.
 """
 from datetime import date
@@ -9,21 +9,13 @@ from babel import Locale
 from backend.language.labels import LABELS
 from backend.language.text import phrase, words
 
-LANGUAGES = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "sv", "da", "tr", "nb", "fi", "cs", "hu", "ro", "el", "uk", "ru")
-
 
 @cache
 def months():
-    """The names of the months in the languages that are common in resumes."""
-    names = {}
-    for language in LANGUAGES:
-        locale = Locale(language)
-        for context in ("format", "stand-alone"):
-            for width in ("wide", "abbreviated"):
-                for number, name in locale.months[context][width].items():
-                    names.setdefault(name.casefold().strip("."), number)
-    names["sept"] = 9
-    return names
+    """{name of a month, long or short: its number}."""
+    names = {name.casefold(): number for width in ("wide", "abbreviated")
+             for number, name in Locale("en").months["format"][width].items()}
+    return names | {"sept": 9}
 
 
 def is_now(text):
@@ -32,12 +24,10 @@ def is_now(text):
 
 
 def date_words(text, entry):
-    """The words of a date, with "2019年3月", "20190301" and, in an entry, "03/19" and "Mar '19" in parts."""
+    """The words of a date, with "20190301" and, in an entry, "03/19" and "Mar '19" in parts."""
     parts = []
     for word in words(text or ""):
-        if any(ord(c) > 0x2E80 for c in word):  # no spaces between the parts
-            parts += "".join(c if c.isdecimal() else " " for c in word).split()
-        elif word.isdecimal() and len(word) == 8 and word[:2] in ("19", "20"):
+        if word.isdecimal() and len(word) == 8 and word[:2] in ("19", "20"):
             parts += [word[:4], word[4:6], word[6:]]
         else:
             parts.append(word)
