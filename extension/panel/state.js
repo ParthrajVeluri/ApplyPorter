@@ -4,7 +4,8 @@
 /** @type {Record<string, any>} */
 export let state = {
   tab: "fill", message: "", notice: "", reconnect: false, // whether Chrome wants a click for the folder
-  loggedOut: false, user: null, portal: null, // portal: its address; stays null if no login is needed
+  user: null, loggedOut: false, // loggedOut: the profile here belongs to someone whose login has ended
+  portal: null, // its address; stays null if nothing needs a login
   info: null, // what the server says about itself
   profile: null, folder: null, reading: null, notes: [], // null until the profile is loaded
   attach: true, learn: true, decline: true, // the switches

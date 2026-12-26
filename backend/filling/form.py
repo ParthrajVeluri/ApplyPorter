@@ -91,7 +91,7 @@ class Answer(BaseModel):
     reason: str = ""  # why it was left blank, or something to know about a draft
     sentences: list[Sentence] = []  # of a draft
     reused: bool = False  # a draft from an earlier application
-    may_draft: bool = False  # left blank because of the cost, so the user can ask for the draft
+    may_draft: bool = False  # left blank because of the cost or without a login; the user can ask for the draft
     fact: str | None = None  # id of the fact whose whole value this is
     used: list[str] = []  # ids of all facts it is based on
     # For learning: what the question is about, if that was found out: "fact", "demographic",

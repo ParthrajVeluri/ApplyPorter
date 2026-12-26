@@ -26,7 +26,7 @@ and say what each button does. Start with `main.js`.
 | [facts.js](../extension/panel/facts.js) | Connects `shared/facts.js` to the panel |
 | [learning.js](../extension/panel/learning.js) | Saves what the user filled in, and asks when it is unclear |
 | [job.js](../extension/panel/job.js) | The job's name, and a description from another page |
-| [account.js](../extension/panel/account.js) | Asks the server who is logged in, opens the portal to log in, and logs out |
+| [account.js](../extension/panel/account.js) | Asks the server who is logged in, opens the portal to log in, logs out, and goes on without a login |
 | [tailor.js](../extension/panel/tailor.js) | "Tailor resume": opens the portal with the job, and keeps the documents for this tab |
 | [submitted.js](../extension/panel/submitted.js) | "I submitted this": adds the job to the list of applications, only after that click |
 | [storage.js](../extension/panel/storage.js) | Connects `shared/files.js` to the panel |
@@ -39,7 +39,7 @@ and say what each button does. Start with `main.js`.
 
 | View | What it shows |
 |---|---|
-| [panel.tsx](../web/src/panel/panel.tsx) | The login or the three tabs, and messages |
+| [panel.tsx](../web/src/panel/panel.tsx) | The three tabs and messages, or the login after one has ended |
 | [fill.tsx](../web/src/panel/fill.tsx) | The tab Fill, with [results.tsx](../web/src/panel/results.tsx) (what happened to each field), [learned.tsx](../web/src/panel/learned.tsx) (learned answers) and [submitted.tsx](../web/src/panel/submitted.tsx) ("I submitted this") |
 | [profile.tsx](../web/src/panel/profile.tsx) | The tab Profile, with [facts.tsx](../web/src/panel/facts.tsx): the list of facts, the "Private" boxes, and tidying up |
 | [settings.tsx](../web/src/panel/settings.tsx) | The tab Settings |
@@ -100,7 +100,7 @@ The server gives `2027-02-01`, `2027-02` or `2027`. `dates.js` finds out what th
 `findSections()` looks for "Add" buttons and the heading above each. The server says how many blocks each needs.
 Nothing is added to a section that has entries already. A block that needs saving is saved before the next one.
 
-**The login** is the one of the portal: see [how the login works](portal.md#how-the-login-works).
+**The login** is only needed for drafts, tailored documents and the list of applications. It is the one of the portal: see [how the login works](portal.md#how-the-login-works).
 
 **The id of the extension** is `gmoaihgocnjhjfkmnlhehogfiinihlla`. It comes from `key` in `manifest.json`. The portal and
 `extensions` in `applyporter.config` need it.

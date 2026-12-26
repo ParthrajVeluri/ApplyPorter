@@ -53,7 +53,8 @@ See [docs/ai-and-costs.md](docs/ai-and-costs.md).
 - **Login and database: Supabase.** Only login info, applications (company, job title, link, date applied, status, who added it, when the status changed) and later usage per user. Row level security: each user reaches only their own rows, and `database()` uses the user's own login. Never resumes, facts, answers, drafts, job descriptions, or numbers calculated from them. Its secret key is not used; if it ever is, it stays on the server.
 - **An application is added only after a click.** ApplyPorter cannot know whether the user submitted.
 - **One login, in the portal.** Our server keeps it in cookies that no script can read; the extension only asks who is logged in. Tokens are never logged or put in a reply.
-- **Do not put the server online before limits per user exist.** The login is there.
+- **The extension works without a login.** Only in-depth AI tasks need one: drafts of open questions, tailored resumes, cover letters and the knowledge base. So does the list of applications. Reading the resume, short factual answers and everything free do not. Python decides this (`in_depth` in `server.py`, `has_login()`), and an open question then stays blank and says that it needs a login.
+- **Do not put the server online before limits exist, per user and for visitors without a login.** Visitors cause AI costs too.
 - No MCP server: no AI app is involved in filling forms.
 - **Application status:** the user changes it in the portal. Later, optional and off by default: reading their email for updates, with the narrowest access, storing only the status, and with a way to turn it off.
 - Not decided yet: the serverless provider.

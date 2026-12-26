@@ -5,7 +5,7 @@
 | Data | Place |
 |---|---|
 | Resume, facts, reviewed drafts, reference files, knowledge base, tailored resumes and cover letters | A folder on the user's device. Without a folder: in the browser, until Chrome closes (extension) or the tab closes (portal) |
-| Which folder it is, and the name of the resume file | Chrome's database (IndexedDB). It is kept for each user id, also after a logout, and shown to that user only |
+| Which folder it is, and the name of the resume file | Chrome's database (IndexedDB). It is kept for each user id, also after a logout, and shown to that user only. Without a login, it is shown to everyone who uses this browser |
 | "Learn from my answers", "Prefer not to answer", the last known mode | Chrome's settings for the extension |
 | A job description that the user saved or tailored a resume for, the documents to attach to a form, and costs in dev mode | The browser, until Chrome closes (extension) or the tab closes (portal) |
 | The login of the portal and the extension | Two cookies in the browser, until the user logs out |
@@ -25,7 +25,7 @@ the portal removes the portal's link.
 The resume, facts that are not private, the form's questions and options, and part of the job page. The panel says
 so on every tab, with details under **Settings**. After a click on **Update knowledge base**, also the text
 of new and changed reference files, and for a tailored resume the parts of the knowledge base that fit the job. The portal says so
-before the click.
+before the click. It makes no difference whether the user is logged in.
 
 OpenAI does not train on this unless the account opts in. It may keep it for up to 30 days to check for abuse. If
 more pages are likely to follow, it keeps an encrypted form of the profile for up to 24 hours. Never tell users

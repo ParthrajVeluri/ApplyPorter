@@ -78,18 +78,22 @@ export const remember = (key, value) => database("readwrite", (s) => s.put(value
 
 // Puts the folder of the last user aside and takes out the one of this user. null: nobody, after a
 // logout. Only a link to the folder is kept, nothing from it, and no other user is shown it.
-// other: someone else used it before. changed: the profile must be loaded again.
-export const switchUser = (user) => navigator.locks.request("applyporter user", async () => {
+// A folder or profile that someone used before they logged in stays in use. inUse: whether there is
+// a profile without a folder.
+// other: someone else used it before. changed: the profile must be loaded again. aside: the name of
+// this user's own folder, if it was not opened.
+export const switchUser = (user, inUse = false) => navigator.locks.request("applyporter user", async () => {
   const before = await recall("user") ?? null;
-  if (before === user) return { other: false, changed: false };
+  if (before === user) return { other: false, changed: false, aside: null };
   const folder = await recall("folder") ?? null;
-  if (before) await remember(`folder ${before}`, folder);
+  if (before && folder) await remember(`folder ${before}`, folder);
   const own = user && await recall(`folder ${user}`);
-  const next = own ?? (before ? null : folder); // one from before there were logins stays in use
-  await remember("folder", next);
+  const stays = !before && (!!folder || inUse);
+  if (!stays) await remember("folder", own ?? null);
   if (before) await remember("resume name", null); // the folder has it in applyporter.json
   await remember("user", user);
-  return { other: !!before && !!user, changed: !!before || !!own };
+  const aside = stays && own && !(folder && await own.isSameEntry(folder)) ? own.name : null;
+  return { other: !!before && !!user, changed: !!before || !stays && !!own, aside };
 });
 
 // How values are written in files.

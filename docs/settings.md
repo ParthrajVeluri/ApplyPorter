@@ -59,7 +59,7 @@ The model is always `gpt-6-luna`. It is set in the code, not here.
 | `hosts` | Names, with commas | `localhost, 127.0.0.1` | The addresses at which the server may be reached |
 | `extensions` | Extension ids, with commas | Empty | Which extensions may use the server. Empty means any. **Fill this in for prod.** The id is at `chrome://extensions` |
 | `portal` | An address | `http://localhost:5173` | Where the portal runs. Only it and the extension may use the server |
-| `login` | `yes`, `no` | `yes` | Whether filling in forms needs a login. `no` is only allowed in dev mode, to work without Supabase |
+| `login` | `yes`, `no` | `yes` | Whether in-depth AI tasks, such as drafts and tailored resumes, need a login. `no` is only allowed in dev mode, to work without Supabase |
 
 ## `.env`
 

@@ -44,10 +44,12 @@ The commands are for Linux and WSL. It works in English only.
 ## Fill in your first form
 
 1. Open <http://localhost:8000/>. It lists test pages that send nothing anywhere. Choose `form.html`.
-2. Click the ApplyPorter icon in the toolbar and log in, which opens the portal. Back in the panel, under **Profile**,
+2. Click the ApplyPorter icon in the toolbar. You need no login for this. In the panel, under **Profile**,
    choose your resume, and a folder in which your profile is saved.
 3. Under **Fill**, click **Fill this form**.
-4. Check the page. Drafts have a blue outline until you review them. An orange outline means that a sentence
+4. For drafts of open questions, click **Log in**, which opens the portal. Back in the panel, click **Draft this**. If you are
+   logged in before you fill in the form, the drafts come with it.
+5. Check the page. Drafts have a blue outline until you review them. An orange outline means that a sentence
    may be made up.
 
 ## Tailor your resume to a job
@@ -105,5 +107,5 @@ logo/                 the logos
 
 The rules for working on this project are in [CLAUDE.md](CLAUDE.md).
 
-**Not online yet.** There is a login, but limits for each user come first. Without them, one user could use up the
-OpenAI credit.
+**Not online yet.** Limits come first, for each user and for visitors without a login. Without them, one person could use
+up the OpenAI credit.

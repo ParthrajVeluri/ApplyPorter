@@ -59,7 +59,7 @@ def test_a_missing_key_is_not_mentioned_in_prod(config, client, monkeypatch, tmp
 
 @pytest.mark.parametrize("mode", ["dev", "prod"])
 def test_crashes_show_and_log_no_content(config, client, caplog, monkeypatch, mode):  # noqa: F811
-    def crash(*_):
+    def crash(*_, **__):
         raise ValueError("private-text")
     config(f"[app]\nmode = {mode}")
     monkeypatch.setattr(server, "answer_fields", crash)

@@ -17,6 +17,7 @@ import threading
 import traceback
 from contextlib import contextmanager
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 
@@ -229,7 +230,8 @@ def used(spent):
 
 # ---------- The web addresses ----------
 
-forms = APIRouter(dependencies=[Depends(login.may_use_ai)])  # filling in forms costs money, so it needs a login
+forms = APIRouter()  # filling in a form works without a login
+in_depth = APIRouter(dependencies=[Depends(login.may_use_ai)])  # drafts, tailoring and the knowledge base need one
 
 
 @app.get("/health")
@@ -257,7 +259,7 @@ def pages_of_file(file):
         return read_pages(path)
 
 
-@forms.post("/knowledge/read")
+@in_depth.post("/knowledge/read")
 def read_reference(file: ReferenceFile):
     """What one file of the reference folder says about the user. One request for each file."""
     pages = pages_of_file(file)
@@ -266,14 +268,14 @@ def read_reference(file: ReferenceFile):
     return {**found.model_dump(), **used(spent)}
 
 
-@forms.post("/knowledge/join")
+@in_depth.post("/knowledge/join")
 def join_files(request: JoinRequest):
     """One list of entries from all files. No model is asked."""
     entries, other = join(request.files, request.corrections)
     return {"entries": entries, "other": other}
 
 
-@forms.post("/check-file")
+@in_depth.post("/check-file")
 def check_file(file: FinishedFile):
     """Read a finished resume back as an employer's system would. No model is asked."""
     return {"lost": lost_values(pages_of_file(file), file.values)}
@@ -285,7 +287,7 @@ def letter_field(request: LetterRequest):
     return {"letter": any(asks_for_letter(field) for field in request.fields)}
 
 
-@forms.post("/tailor")
+@in_depth.post("/tailor")
 def tailored(request: TailorRequest):
     """Build the resume for a job, with a cover letter if the application asks for one."""
     with model_work(limited=True, pages=True, most=settings()["openai"]["cents_per_tailoring"] or None) as spent:
@@ -293,7 +295,7 @@ def tailored(request: TailorRequest):
     return {**found.model_dump(), **used(spent)}
 
 
-@forms.post("/letter")
+@in_depth.post("/letter")
 def letter_again(request: TailorRequest):
     """Write only the cover letter again, with the user's own reason for this job."""
     with model_work(limited=True, pages=True, most=settings()["openai"]["cents_per_tailoring"] or None) as spent:
@@ -301,7 +303,7 @@ def letter_again(request: TailorRequest):
     return {"letter": found, **used(spent)}
 
 
-@forms.post("/score")
+@in_depth.post("/score")
 def scored(request: ScoreRequest):
     """How well an edited resume matches the job. No model is asked."""
     try:
@@ -329,12 +331,13 @@ def filled(request, work):
 
 
 @forms.post("/answers")
-def answers(request: AnswersRequest):
-    """Answer the fields of a form, with drafts for the open questions if there is money left."""
-    return filled(request, answer_fields)
+def answers(request: AnswersRequest, drafts: Annotated[bool, Depends(login.has_login)]):
+    """Answer the fields of a form, with drafts for the open questions if the user is logged in and there is
+    money left."""
+    return filled(request, partial(answer_fields, drafts=drafts))
 
 
-@forms.post("/draft")
+@in_depth.post("/draft")
 def draft(request: AnswersRequest):
     """Write the drafts that did not come with the answers."""
     return filled(request, draft_answers)
@@ -380,6 +383,7 @@ def tidy_facts(request: TidyRequest):
 
 
 app.include_router(forms)
+app.include_router(in_depth)
 
 
 def main():

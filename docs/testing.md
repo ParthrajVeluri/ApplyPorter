@@ -43,7 +43,7 @@ They create accounts at `example.com` and send emails only to the test inbox.
 |---|---|
 | `test_accounts.py` | Logins, their cookies and renewal, false logins, and that users cannot reach each other's applications |
 | `test_portal.py` | The portal in a browser |
-| `test_panel.py` | The login that the extension shares with the portal, and "I submitted this" |
+| `test_panel.py` | The extension without a login, the login it shares with the portal, and "I submitted this" |
 | `test_profile.py` | The profile page, and two windows that change the same folder |
 | `test_tailor.py` | Tailored resumes, from the job page to the form, the knowledge base, and the finished files |
 

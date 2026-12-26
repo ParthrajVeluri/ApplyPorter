@@ -53,7 +53,7 @@ export async function server(path, body, { quiet = !body, waiting = showWaiting,
     throw new Error(inDevMode() ? "The ApplyPorter server is not running. Start it with: .venv/bin/python server.py"
       : "ApplyPorter cannot be reached right now. Please try again later.");
   } finally { done(); }
-  if (response.status === 401) loginRefused(); // the login is shown again
+  if (response.status === 401) loginRefused();
   if (response.status === 204) return null;
   const reply = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(reply.error || `The server had a problem (${response.status})`);

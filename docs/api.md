@@ -5,7 +5,8 @@ The extension sends JSON and gets JSON back. The exact shapes are in [server.py]
 in the database.
 
 **Who may ask.** Only a host from `hosts`, and, except for GET, only a Chrome extension from `extensions` or the
-`portal` (see [settings](settings.md)). Others get error 403. Every address except `/health` also needs a login, which
+`portal` (see [settings](settings.md)). Others get error 403. Filling in a form works without a login.
+These need one: `/draft`, `/tailor`, `/letter`, `/score`, `/check-file`, `/knowledge/…`, `/applications` and `/account`. It
 comes in two cookies (see [how the login works](portal.md#how-the-login-works)). Without it, the reply is 401.
 
 **Errors.** A problem the user should know about gives status 422 and `{"error": "..."}`. A crash gives 500 with
@@ -13,9 +14,9 @@ a general message.
 
 | Address | What goes in | What comes back | AI |
 |---|---|---|---|
-| `GET /health` | Nothing | `mode`, `provider`, `cached`, `login` (where to log in, or nothing if no login is needed), and how many `questions` and `drafts` fit in one request | No |
+| `GET /health` | Nothing | `mode`, `provider`, `cached`, `login` (where to log in, or nothing if a developer switched the login off), and how many `questions` and `drafts` fit in one request | No |
 | `POST /resume` | `name`, `data` (the file as base64) | `resume`, `invented` (values not found in the file), `missing` (text not used) | Yes |
-| `POST /answers` | `profile`, `fields`, `posting`, `page`, `numbers` | `answers`, `page`, `numbers` | If needed |
+| `POST /answers` | `profile`, `fields`, `posting`, `page`, `numbers` | `answers`, `page`, `numbers`. Without a login, no new drafts: open questions stay blank with `may_draft` | If needed |
 | `POST /draft` | The same | The same, with drafts | Yes |
 | `POST /sections` | `resume`, `sections` (`id`, `label`, `button`) | How many blocks to add to each section | No |
 | `POST /general` | `profile`, `question`, `text`, `posting` | `general`: whether a reviewed draft names no job or company | No |

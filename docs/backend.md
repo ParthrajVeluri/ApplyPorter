@@ -20,7 +20,7 @@ that is. `server.py` has only the web addresses and calls these files.
 
 | File | What it does | Main functions |
 |---|---|---|
-| [login.py](../backend/accounts/login.py) | Keeps the login in cookies, renews it and checks it | `with_login()`, `signed_in()`, `may_use_ai()` |
+| [login.py](../backend/accounts/login.py) | Keeps the login in cookies, renews it and checks it | `with_login()`, `signed_in()`, `may_use_ai()`, `has_login()` |
 | [database.py](../backend/tracking/database.py) | Reaches the database with the rights of the user who asks | `database()`, `all_rows()` |
 | [applications.py](../backend/tracking/applications.py) | The addresses for the list of applications, and for deleting an account | `add_application()`, `change_application()` |
 

@@ -3,7 +3,7 @@ import { SERVER } from '@extension/config.js'
 import { logOut } from '@extension/panel/account.js'
 import { switchSetting } from '@extension/panel/main.js'
 import { guard } from '@extension/panel/state.js'
-import { Action, Card, localModel, Rows, SMALL, SwitchRow, usePanel } from '@/panel/parts'
+import { Action, Card, localModel, LogIn, Rows, SMALL, SwitchRow, usePanel } from '@/panel/parts'
 
 const LINK = 'text-[13px] font-medium text-link hover:underline'
 
@@ -26,8 +26,12 @@ export function SettingsView() {
       {portal && (
         <Card id="account" className="space-y-1.5">
           <h3 className="font-semibold">Account</h3>
-          <p id="account-email" className={SMALL}>{user?.email}</p>
-          <div className="flex gap-3.5"><a id="open-portal" className={LINK} href={portal} target="_blank">My applications</a><Action id="log-out" onClick={logOut}>Log out</Action></div>
+          <p id="account-email" className={SMALL}>{user?.email ?? 'You are not logged in. You need a login for drafts of long answers, tailored resumes and your list of applications.'}</p>
+          <div className="flex gap-3.5">
+            {user
+              ? <><a id="open-portal" className={LINK} href={portal} target="_blank">My applications</a><Action id="log-out" onClick={logOut}>Log out</Action></>
+              : <LogIn id="log-in-account" />}
+          </div>
         </Card>
       )}
       {info?.mode === 'dev' && (

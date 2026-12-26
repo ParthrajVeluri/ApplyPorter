@@ -140,13 +140,24 @@ def test_many_applications_stay_fast(page):
 def test_settings(page, me):
     add(page, "Example Ltd")
     expect(page.get_by_role("button", name="Example Ltd", exact=True)).to_be_visible()
+    page.goto("/profile")  # notes whose folder it is
+    expect(page.get_by_role("button", name="Choose folder").first).to_be_visible()
     page.goto("/settings")
     expect(page.get_by_text(me)).to_be_visible()
     with page.expect_download() as download:
         page.get_by_role("button", name="Export").click()
     assert "Example Ltd" in download.value.path().read_text(encoding="utf-8")
+    folders = """(value) => new Promise((done) => { const open = indexedDB.open('applyporter', 1);
+        open.onsuccess = () => { const all = open.result.transaction('settings', 'readwrite').objectStore('settings'), found = {};
+            all.openCursor().onsuccess = ({ target: { result: at } }) => { if (!at) return done(found);
+                if (at.key.startsWith('folder')) { if (value) at.update(value); else found[at.key] = at.value; }
+                at.continue(); };
+            if (value) all.get('user').onsuccess = ({ target }) => all.put(value, `folder ${target.result}`); }; })"""
+    page.evaluate(folders, "a link to a folder")
+    assert "a link to a folder" in page.evaluate(folders).values()
     page.get_by_role("button", name="Delete account").click()
     page.get_by_role("button", name="Delete everything").click()
     page.wait_for_url("**/login")
+    assert not any(page.evaluate(folders).values())  # the links to the user's folder are gone too
     log_in(page, me)
     expect(page.get_by_text("not right")).to_be_visible()
