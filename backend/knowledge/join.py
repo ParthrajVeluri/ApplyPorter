@@ -6,14 +6,13 @@ again does not undo them.
 """
 from pydantic import BaseModel
 
-from backend.knowledge.read_file import Entry, Statement
+from backend.knowledge.read_file import Entry, Statement, VALUES
 from backend.language import similar
 from backend.language.dates import is_now, read_date
-from backend.language.text import phrase, words
+from backend.language.text import phrase, squeeze, words
 
 ALIKE = 0.8  # how close the descriptions of two entries with the same dates must be
 LONG = 6  # words in a statement that two different entries would hardly share
-VALUES = ("role", "where", "start_date", "end_date", "link")
 
 
 class FileEntries(BaseModel):
@@ -38,9 +37,15 @@ class Joined(Entry):
     hidden: bool = False
 
 
-def plain_name(name):
-    """A name without spaces, dots and case: "Chat App" is "ChatApp"."""
-    return "".join(words(name))
+def new_in(more, have, key):
+    """What is in more but not in have yet. key: what makes two of them the same."""
+    known = set(map(key, have))
+    return [item for item in more if key(item) not in known]
+
+
+def said(statement):
+    """The words of a statement, to compare it with others."""
+    return phrase(statement.text)
 
 
 def years(entry):
@@ -77,10 +82,11 @@ def same_entry(a, b):
     """Whether two entries are about the same thing."""
     if a.kind != b.kind and "other" not in (a.kind, b.kind):
         return False
-    if {plain_name(n) for n in (a.name, *a.also)} & {plain_name(n) for n in (b.name, *b.also)}:
-        # Two jobs at one employer, or two degrees of one school, are two entries.
-        return not disagree(a, b) and (not a.role or not b.role or phrase(a.role) == phrase(b.role))
-    if statements(a) & statements(b) and not disagree(a, b) and (not a.role or not b.role or phrase(a.role) == phrase(b.role)):
+    # Two jobs at one employer, or two degrees of one school, are two entries.
+    may_be_same = not disagree(a, b) and (not a.role or not b.role or phrase(a.role) == phrase(b.role))
+    if {squeeze(n) for n in (a.name, *a.also)} & {squeeze(n) for n in (b.name, *b.also)}:
+        return may_be_same
+    if may_be_same and statements(a) & statements(b):
         return True  # the same project under another name
     if not years(a) or years(a) != years(b) or a.kind not in ("project", "course", "volunteering"):
         return False
@@ -90,15 +96,13 @@ def same_entry(a, b):
 
 def add_to(entry, more):
     """Put what another file says into an entry. What the entry has already comes first."""
-    if plain_name(more.name) != plain_name(entry.name):
+    if squeeze(more.name) != squeeze(entry.name):
         entry.also = [*dict.fromkeys([*entry.also, more.name, *more.also])]
     for part in VALUES:
         if not getattr(entry, part):
             setattr(entry, part, getattr(more, part))
-    known = {phrase(fact.text) for fact in entry.facts}
-    entry.facts += [fact for fact in more.facts if phrase(fact.text) not in known]
-    listed = {plain_name(skill) for skill in entry.skills}
-    entry.skills += [skill for skill in more.skills if plain_name(skill) not in listed]
+    entry.facts += new_in(more.facts, entry.facts, said)
+    entry.skills += new_in(more.skills, entry.skills, squeeze)
     entry.files = [*dict.fromkeys([*entry.files, *more.files])]
 
 
@@ -112,12 +116,11 @@ def join(files, corrections=()):
                 add_to(old, found)
             else:
                 entries.append(found.model_copy(deep=True))
-        known = {phrase(fact.text) for fact in other}
-        other += [fact for fact in file.other if phrase(fact.text) not in known]
+        other += new_in(file.other, other, said)
     changed = {c.id: c for c in corrections}
     taken, joined = {}, []
     for entry in entries:
-        base = f"{entry.kind} {plain_name(entry.name)} {plain_name(entry.role)}".strip()
+        base = f"{entry.kind} {squeeze(entry.name)} {squeeze(entry.role)}".strip()
         taken[base] = taken.get(base, 0) + 1
         number = base if taken[base] == 1 else f"{base} {taken[base]}"
         joined.append(corrected(Joined(id=number, **entry.model_dump()), changed.get(number)))

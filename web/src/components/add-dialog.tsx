@@ -5,22 +5,20 @@ import { ApplicationForm, type Entered } from '@/components/application-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAdd, type Application } from '@/lib/api'
+import { attempt } from '@/lib/attempt'
 import { fullDate } from '@/lib/dates'
 
 export default function AddDialog({ onClose, onOpen }: { onClose: () => void; onOpen: (number: string) => void }) {
   const add = useAdd()
   const [same, setSame] = useState<Application | null>(null)
 
-  const save = async (entered: Entered) => {
-    try {
+  const save = (entered: Entered) =>
+    attempt(async () => {
       const reply = await add.mutateAsync({ ...entered, link: entered.link || null, status: 'applied', source: 'manual', again: !!same })
       if (reply.same_link) return setSame(reply.same_link)
       toast.success(`Added ${entered.title} at ${entered.company}`)
       onClose()
-    } catch (error) {
-      toast.error((error as Error).message)
-    }
-  }
+    })
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">

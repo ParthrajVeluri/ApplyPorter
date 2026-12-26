@@ -2,8 +2,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { ExternalLinkIcon, Trash2Icon } from 'lucide-react'
 import { ApplicationForm } from '@/components/application-form'
+import { Ask } from '@/components/ask'
 import { Dot, StatusMenu } from '@/components/status-menu'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -59,21 +59,15 @@ export default function Details({ application, onClose }: { application: Applica
           >
             {({ dirty }) => <Button type="submit" className="h-10 w-full" disabled={!dirty}>Save changes</Button>}
           </ApplicationForm>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" className="mt-3 h-10 w-full text-destructive hover:text-destructive"><Trash2Icon />Delete application</Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete this application?</AlertDialogTitle>
-                <AlertDialogDescription>{application.title} at {application.company} and its history will be gone for good. This does not withdraw it from the company.</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep it</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => { remove.mutate(application.id); onClose() }}>Delete</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <Ask
+            trigger={<Button variant="ghost" className="mt-3 h-10 w-full text-destructive hover:text-destructive"><Trash2Icon />Delete application</Button>}
+            title="Delete this application?"
+            text={`${application.title} at ${application.company} and its history will be gone for good. This does not withdraw it from the company.`}
+            no="Keep it"
+            yes="Delete"
+            danger
+            onYes={() => { remove.mutate(application.id); onClose() }}
+          />
         </section>
       </SheetContent>
     </Sheet>

@@ -4,16 +4,14 @@ warnings for drafts: a statement with a problem is not used.
 It does not find every false claim: "Wrote the curriculum" is close to "Taught mathematics". So the
 user sees the lines next to every statement, and must never be told that a statement is correct.
 """
-from nltk.stem.snowball import SnowballStemmer
-
 from backend.drafting.draft_warnings import amounts_in, known_word, names_in, numbers_in, unknown_name
 from backend.language import similar
 from backend.language.labels import WORDS
-from backend.language.text import mentions, phrase, words
+from backend.language.text import mentions, phrase, squeeze, words
+from backend.tailoring.score import stem
 
 SAME = 0.5  # a wording that is less close to its lines says something else; closer ones may do so too
 SHORT = 4  # shorter words from the job description are not checked, as they are mostly "and" or "with"
-stem = SnowballStemmer("english").stem  # "evaluating" and "evaluated" are the same word
 
 
 class Known:
@@ -42,7 +40,7 @@ class Known:
 
     def has_name(self, name):
         """The same for a name, also with other dots: "M.Sc." is "MSc"."""
-        return all(self.has(word) for word in words(name)) or self.has("".join(words(name)))
+        return all(self.has(word) for word in words(name)) or self.has(squeeze(name))
 
 
 def without_long_forms(text, known):

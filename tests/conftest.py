@@ -8,13 +8,17 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import pytest
 import uvicorn
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ["APPLYPORTER_CONFIG"] = str(Path(__file__).with_name("data") / "test.config")  # dev mode
+
+from extension import browser, panel_build  # noqa: E402, F401  (fixtures, which pytest finds here)
 
 TEST_FACTS = [
     {"topic": "Authorized to work in Testland", "value": "Yes"},
@@ -39,7 +43,7 @@ def no_real_model(monkeypatch):
         """Stands in for every call to a model."""
         raise AssertionError("a test tried to reach a real model")
     monkeypatch.setattr(model.openai.OpenAI, "responses", property(refuse))
-    monkeypatch.setattr(model.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(model, "httpx", SimpleNamespace(**{**vars(httpx), "post": refuse, "get": refuse}))
 
 
 @pytest.fixture(scope="session")

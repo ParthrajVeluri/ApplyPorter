@@ -1,5 +1,7 @@
 // Marks drafts until the user reviewed them, and notices what the user fills in.
 
+const tell = (message) => chrome.runtime.sendMessage(message).catch(() => {}); // the panel may be closed
+
 // ---------- Drafts waiting for review ----------
 
 const drafts = new Map(); // id -> the outline the element had before
@@ -13,7 +15,7 @@ function reviewed(id) {
   if (!drafts.has(id)) return;
   el.style.outline = drafts.get(id);
   drafts.delete(id);
-  chrome.runtime.sendMessage({ reviewed: id, text: el.value }).catch(() => {}); // the panel may be closed
+  tell({ reviewed: id, text: el.value });
 }
 
 // state: "draft", or "warned" if a sentence may be made up
@@ -28,7 +30,7 @@ function markDraft(id, state) {
   const report = () => {
     clearTimeout(timer);
     timer = null;
-    chrome.runtime.sendMessage({ edited: id, text: el.value }).catch(() => {});
+    tell({ edited: id, text: el.value });
   };
   el.addEventListener("input", (event) => {
     if (!event.isTrusted) return; // the page or this script, not the user
@@ -53,7 +55,7 @@ function valuesOf({ el, members, combo, options, date }) {
   if (date) return [dates.read(date)].filter(Boolean);
   if (members) return [...options].filter(([, box]) => isOn(box)).map(([text]) => text);
   if (el.tagName === "SELECT") {
-    return [...el.selectedOptions].filter((o) => o.value && !o.disabled).map((o) => clean(o.textContent));
+    return textsOf(choices(el.selectedOptions));
   }
   if (combo && !el.matches(MENU_BUTTON) && chipsOf(el).length) return chipsOf(el);
   const text = combo ? comboValue(el) : el.value.trim();
@@ -118,7 +120,7 @@ function report(all) {
       values, field: ownDetail(field.el), drafted: drafted.has(id),
     });
   }
-  if (observed.length) chrome.runtime.sendMessage({ observed, final: !!all }).catch(() => {}); // panel closed
+  if (observed.length) tell({ observed, final: !!all });
 }
 
 const reportAll = (event) => { if (event.isTrusted && !busy) report(true); };

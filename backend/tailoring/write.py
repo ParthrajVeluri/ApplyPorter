@@ -11,7 +11,7 @@ from backend.drafting.draft_warnings import numbers_in
 from backend.drafting.drafts import references_of
 from backend.language import similar
 from backend.language.dates import is_now
-from backend.language.text import phrase, words
+from backend.language.text import phrase, squeeze, words
 from backend.profile.profile_lines import cited
 from backend.tailoring.claims import claim_doubt, claim_problem, Known, without_long_forms
 from backend.tailoring.score import found_in, reachable, score
@@ -209,7 +209,7 @@ class Writer:
             group, _, skills = item.partition(":")
             kept = []
             for skill in split_skills(skills):
-                key = "".join(words(without_long_forms(skill, self.known))) or skill.casefold()
+                key = squeeze(without_long_forms(skill, self.known)) or skill.casefold()
                 if key in seen or phrase(skill) in [*tasks, *map(phrase, self.missing)] or len(seen) >= MOST_SKILLS:
                     continue
                 if phrase(skill) in follows or any(shows(skill, text) for text in named):
@@ -224,8 +224,8 @@ class Writer:
     def add_own(self, groups):
         """Put the rest of the skills that the resume lists itself into the last group. Searches look for them."""
         listed = next((text for key, (source, text) in self.pool.lines.items() if key[0] == "R" and source == "skills"), "")
-        seen = {"".join(words(without_long_forms(skill, self.known))) for _, skills in groups for skill in skills}
-        rest = [skill for skill in split_skills(listed) if "".join(words(skill)) not in seen]
+        seen = {squeeze(without_long_forms(skill, self.known)) for _, skills in groups for skill in skills}
+        rest = [skill for skill in split_skills(listed) if squeeze(skill) not in seen]
         if rest := rest[:max(0, MOST_SKILLS - sum(len(skills) for _, skills in groups))]:
             groups.append((MORE_SKILLS, rest))
 

@@ -1,21 +1,24 @@
 """Logins and the list of applications, with the real database: what is possible, and what is not."""
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import httpx
 import jwt
 import pytest
-from portal.conftest import JOB, KEY, PASSWORD, URL, Client, ask, mailed_token, new_user
+from portal.conftest import ACCESS, JOB, KEY, PASSWORD, REFRESH, URL, Client, ask, mailed_token, new_user
+
+from backend.accounts import login
 
 
 def test_an_account_needs_a_confirmed_email():
     email = f"{uuid4().hex}@example.com"
-    login = {"email": email, "password": PASSWORD}
-    assert "access_token" not in ask("signup", login).json()
-    assert ask("token?grant_type=password", login).json()["error_code"] == "email_not_confirmed"
+    entered = {"email": email, "password": PASSWORD}
+    assert "access_token" not in ask("signup", entered).json()
+    assert ask("token?grant_type=password", entered).json()["error_code"] == "email_not_confirmed"
     token = mailed_token(email, "Confirm")
     assert ask("verify", {"type": "email", "token_hash": token}).is_success
     assert ask("verify", {"type": "email", "token_hash": token}).json()["error_code"] == "otp_expired"  # once only
-    assert ask("token?grant_type=password", login).is_success
+    assert ask("token?grant_type=password", entered).is_success
 
 
 def test_the_portal_cannot_tell_who_has_an_account(users):
@@ -125,8 +128,92 @@ def test_other_websites_are_refused(users, server_port):
     assert client("POST", "/applications", JOB).status_code == 403
 
 
-def test_nothing_entered_is_logged(clients, caplog):
+def logged_in(port, session=None):
+    """The portal of someone whose login our server just took over."""
+    client = Client(port, None)
+    session = session or new_user()[1]
+    reply = client("POST", "/session", {name: session[name] for name in ("access_token", "refresh_token")})
+    assert reply.status_code == 200 and reply.json().keys() == {"id", "email"}  # never a token
+    return client, reply
+
+
+def test_the_login_is_in_cookies_that_no_script_can_read(server_port):
+    client, reply = logged_in(server_port)
+    cookies = reply.headers.get_list("set-cookie")
+    assert len(cookies) == 2 and all("HttpOnly" in c and "SameSite=strict" in c for c in cookies)
+    assert client("GET", "/session").json() == reply.json()
+    assert Client(server_port, None)("GET", "/session").status_code == 401
+    false = {"access_token": "nonsense", "refresh_token": "nonsense"}
+    refused = Client(server_port, None)("POST", "/session", false)
+    assert refused.status_code == 401 and "set-cookie" not in refused.headers
+
+
+def test_a_login_is_renewed_also_for_several_requests_at_once(server_port):
+    client, _ = logged_in(server_port)
+    old = client.http.cookies[REFRESH]
+
+    def ask_with_old_cookie(path):
+        """As if the first cookie had run out."""
+        return httpx.get(f"http://localhost:{server_port}{path}", cookies={REFRESH: old}, timeout=30)
+    paths = ["/session", "/applications", f"/applications/{uuid4()}/history", "/applications", "/session"]
+    with ThreadPoolExecutor(5) as pool:
+        replies = list(pool.map(ask_with_old_cookie, paths))
+    assert [r.status_code for r in replies] == [200] * 5
+    newest = replies[-1].cookies
+    assert newest[ACCESS] and newest[REFRESH] != old
+    assert httpx.get(f"http://localhost:{server_port}/session", cookies={REFRESH: newest[REFRESH]}).status_code == 200
+
+
+def test_replies_with_an_error_carry_the_renewed_login(server_port):
+    client, _ = logged_in(server_port)
+    client.http.cookies.delete(ACCESS)
+    reply = client("PATCH", f"/applications/{uuid4()}", {"status": "offer"})
+    assert reply.status_code == 404 and reply.cookies[ACCESS] and reply.cookies[REFRESH]
+
+
+def test_after_a_logout_nothing_is_left(server_port):
+    client, _ = logged_in(server_port)
+    old = client.http.cookies[REFRESH]
+    assert client("DELETE", "/session").status_code == 204
+    assert not client.http.cookies and client("GET", "/session").status_code == 401
+    reply = httpx.get(f"http://localhost:{server_port}/session", cookies={REFRESH: old})  # a copy is of no use
+    assert reply.status_code == 401 and all('=""' in c for c in reply.headers.get_list("set-cookie"))
+
+
+def test_a_logout_counts_also_if_the_login_had_to_be_renewed(server_port):
+    client, _ = logged_in(server_port)
+    client.http.cookies.delete(ACCESS)
+    assert client("DELETE", "/session").status_code == 204
+    assert not client.http.cookies
+
+
+def test_without_supabase_nobody_is_logged_out(server_port, monkeypatch):
+    client, _ = logged_in(server_port)
+    client.http.cookies.delete(ACCESS)
+
+    async def unreachable(*_, **__):
+        raise httpx.ConnectError("no answer")
+    with monkeypatch.context() as broken:
+        broken.setattr(login, "ask_supabase", unreachable)
+        assert client("GET", "/session").status_code == 503 and client.http.cookies[REFRESH]
+        assert client("GET", "/health").status_code == 200
+    assert client("GET", "/session").status_code == 200
+
+
+def test_other_websites_cannot_log_in_or_out(server_port):
+    session = new_user()[1]
+    evil = Client(server_port, session["access_token"], origin="https://evil.example")
+    assert evil("POST", "/session", session).status_code == evil("DELETE", "/session").status_code == 403
+
+
+def test_nothing_entered_is_logged(clients, caplog, server_port):
     me, _ = clients
+    client, _ = logged_in(server_port)
+    tokens = [client.http.cookies[ACCESS], client.http.cookies[REFRESH]]
+    client.http.cookies.delete(ACCESS)
+    client("GET", "/session")
+    client("DELETE", "/session")
+    assert not any(token in caplog.text for token in tokens)
     me("POST", "/applications", JOB | {"company": "private-text"})
     me("POST", "/applications", JOB | {"company": "private-text", "status": "private-text"})
     assert "private-text" not in caplog.text and "Bearer" not in caplog.text

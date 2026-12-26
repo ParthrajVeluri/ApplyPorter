@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
-from portal.conftest import new_user
-from portal.test_portal import chromium, log_in, page  # noqa: F401  (fixtures)
+from portal.conftest import log_in, new_user
 
 SHARED = Path(__file__).resolve().parents[2] / "extension/shared"
 ENTRY = {"title": "Bus driver", "company": "Example Ltd", "location": None, "start_date": "2029", "end_date": None,
@@ -23,12 +22,12 @@ READ = f"async (name) => (await (await (await {FOLDER}).getFileHandle(name)).get
 NAMES = f"async () => {{ const all = []; for await (const name of (await {FOLDER}).keys()) all.push(name); return all; }}"
 
 
-def write(page, name, value):  # noqa: F811
+def write(page, name, value):
     """Writes a file into the folder, as the extension or another program would."""
     page.evaluate(WRITE, [name, value if isinstance(value, str) else json.dumps(value)])
 
 
-def read(page, name):  # noqa: F811
+def read(page, name):
     """What a JSON file of the folder says. It is missing or empty until the page has finished writing it."""
     for _ in range(50):
         if text := name in page.evaluate(NAMES) and page.evaluate(READ, name):
@@ -38,7 +37,7 @@ def read(page, name):  # noqa: F811
 
 
 @pytest.fixture
-def me(page):  # noqa: F811
+def me(page):
     """Someone on their empty profile page. Reading a resume gives RESUME, without asking a model."""
     email, _ = new_user()
     page.add_init_script(PICKER)
@@ -50,16 +49,16 @@ def me(page):  # noqa: F811
     return email
 
 
-def choose_resume(page, name="cv.txt"):  # noqa: F811
+def choose_resume(page, name="cv.txt"):
     page.locator("input[type=file][accept*=pdf]").first.set_input_files({"name": name, "mimeType": "text/plain", "buffer": b"Test Person"})
 
 
-def open_folder(page):  # noqa: F811
+def open_folder(page):
     page.get_by_role("button", name="Choose folder").click()
     expect(page.get_by_role("heading", name="Saved in “My jobs”")).to_be_visible()
 
 
-def add_fact(page, topic, value):  # noqa: F811
+def add_fact(page, topic, value):
     page.get_by_role("tab", name="Facts").click()
     page.get_by_label("New topic").fill(topic)
     page.get_by_label("New answer").fill(value)
@@ -67,7 +66,7 @@ def add_fact(page, topic, value):  # noqa: F811
     expect(page.get_by_label("New topic")).to_have_value("")
 
 
-def test_read_and_correct_a_resume(page, me):  # noqa: F811
+def test_read_and_correct_a_resume(page, me):
     choose_resume(page)
     expect(page.get_by_text("Not word for word in your resume: 1999")).to_be_visible()
     expect(page.get_by_label("Name", exact=True)).to_have_value("Test Person")
@@ -102,7 +101,7 @@ def test_read_and_correct_a_resume(page, me):  # noqa: F811
     assert read(page, "resume.json") == RESUME
 
 
-def test_a_resume_that_could_not_be_read(page, me):  # noqa: F811
+def test_a_resume_that_could_not_be_read(page, me):
     page.context.route("**/api/resume", lambda route: route.fulfill(status=503, json={"error": "Not available right now."}))
     choose_resume(page)
     expect(page.get_by_text("Not available right now.")).to_be_visible()
@@ -113,7 +112,7 @@ def test_a_resume_that_could_not_be_read(page, me):  # noqa: F811
     expect(page.get_by_label("Name", exact=True)).to_have_value("Test Person")
 
 
-def test_facts(page, me):  # noqa: F811
+def test_facts(page, me):
     open_folder(page)
     add_fact(page, "Notice period", "Two weeks")
     add_fact(page, "Gender", "Woman")
@@ -148,7 +147,7 @@ def test_facts(page, me):  # noqa: F811
     assert read(page, "facts.json")[0]["extra"] == 1
 
 
-def test_a_damaged_file_is_set_aside(page, me):  # noqa: F811
+def test_a_damaged_file_is_set_aside(page, me):
     open_folder(page)
     add_fact(page, "Notice period", "Two weeks")
     write(page, "facts.json", '[{"topic": "Noti')
@@ -161,7 +160,7 @@ def test_a_damaged_file_is_set_aside(page, me):  # noqa: F811
     assert {page.evaluate(READ, name) for name in aside} == {'[{"topic": "Noti'}
 
 
-def test_changes_of_another_window(page, me):  # noqa: F811
+def test_changes_of_another_window(page, me):
     write(page, "resume.json", RESUME)
     open_folder(page)
     expect(page.get_by_label("Phone")).to_have_value("")
@@ -185,7 +184,7 @@ def test_changes_of_another_window(page, me):  # noqa: F811
 
 
 @pytest.mark.parametrize("wanted", [40])
-def test_two_addresses_write_at_once(page, me, wanted):  # noqa: F811
+def test_two_addresses_write_at_once(page, me, wanted):
     """The portal and the extension have different addresses, so the browser's lock does not work between
     them. Two tabs without that lock show that the file lock is enough."""
     other = page.context.new_page()
@@ -204,7 +203,7 @@ def test_two_addresses_write_at_once(page, me, wanted):  # noqa: F811
     assert not [name for name in page.evaluate(NAMES) if "damaged" in name]
 
 
-def test_without_a_folder(page, me):  # noqa: F811
+def test_without_a_folder(page, me):
     choose_resume(page)
     expect(page.get_by_text("Not saved.")).to_be_visible()
     add_fact(page, "Notice period", "Two weeks")
@@ -234,7 +233,7 @@ def test_without_a_folder(page, me):  # noqa: F811
     expect(page.get_by_label("Answer to Notice period")).to_have_value("Two weeks")
 
 
-def test_log_out_asks_before_losing_the_profile(page, me):  # noqa: F811
+def test_log_out_asks_before_losing_the_profile(page, me):
     add_fact(page, "Notice period", "Two weeks")
     page.get_by_role("link", name="Applications").click()
     page.get_by_role("button", name="Account").click()
@@ -245,10 +244,10 @@ def test_log_out_asks_before_losing_the_profile(page, me):  # noqa: F811
     page.wait_for_url("**/login")
 
 
-def test_another_user_sees_nothing(page, me):  # noqa: F811
+def test_another_user_sees_nothing(page, me):
     open_folder(page)
     add_fact(page, "Notice period", "Two weeks")
-    page.evaluate("localStorage.clear()")  # the login ended without a logout
+    page.context.clear_cookies()  # the login ended without a logout
     other, _ = new_user()
     log_in(page, other)
     expect(page.get_by_text("Nothing here yet")).to_be_visible()
@@ -262,13 +261,13 @@ def test_another_user_sees_nothing(page, me):  # noqa: F811
     expect(page.get_by_label("Answer to Notice period")).to_have_value("Two weeks")
 
 
-def log_out(page):  # noqa: F811
+def log_out(page):
     page.get_by_role("button", name="Account").click()
     page.get_by_role("menuitem", name="Log out").click()
     page.wait_for_url("**/login")
 
 
-def test_the_folder_is_there_after_a_new_login(page, me):  # noqa: F811
+def test_the_folder_is_there_after_a_new_login(page, me):
     open_folder(page)
     add_fact(page, "Notice period", "Two weeks")
     log_out(page)
@@ -280,7 +279,7 @@ def test_the_folder_is_there_after_a_new_login(page, me):  # noqa: F811
     expect(page.get_by_label("Answer to Notice period")).to_have_value("Two weeks")
 
 
-def test_tidy_up(page, me):  # noqa: F811
+def test_tidy_up(page, me):
     facts = [{"id": f"f{n}", "topic": f"Topic number {n}", "value": f"{n}", "private": False} for n in range(150)]
     write(page, "facts.json", facts)
     page.context.route("**/api/tidy", lambda route: route.fulfill(json={"similar": [["f1", "f2"]], "unused": ["f3"], "numbers": {}}))

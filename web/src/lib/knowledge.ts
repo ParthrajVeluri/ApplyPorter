@@ -1,11 +1,11 @@
 // The knowledge base: what the user's other files say about them, for tailored resumes. The files are in
 // the folder "reference" of the user's folder, and what was read from them is in knowledge.json next to
 // resume.json. Files are read only when the user clicks "Update knowledge base".
-import { disk, pack, profile, toText } from '@shared/files.js'
-import { useSyncExternalStore } from 'react'
+import { disk, downloadBlob, pack, profile, toText } from '@shared/files.js'
+import { limitAsync, union } from 'es-toolkit'
 import { toast } from 'sonner'
+import { create } from 'zustand'
 import { askServer } from '@/lib/api'
-import { downloadBlob } from '@/lib/download'
 import { session } from '@/lib/session'
 
 export type Statement = { text: string; source: string }
@@ -34,27 +34,16 @@ let saved = nothing()
 let notes = ''
 let loose = new Map<string, File>() // files that were added without a folder, until this tab is closed
 let inFolder = false // whether what is here came from a folder
-let state: State = { files: [], entries: [], other: [], notes: '', busy: null }
 const exported = { knowledge: '', notes: '' } // what was exported last
-const listeners = new Set<() => void>()
 
-export const useKnowledge = () =>
-  useSyncExternalStore((tell) => { listeners.add(tell); return () => void listeners.delete(tell) }, () => state)
-
-function show(change: Partial<State> = {}) {
-  state = { ...state, entries: saved.entries, other: saved.other, notes, ...change }
-  listeners.forEach((tell) => tell())
-}
+export const useKnowledge = create<State>()(() => ({ files: [], entries: [], other: [], notes: '', busy: null }))
+const show = (change: Partial<State> = {}) => useKnowledge.setState({ entries: saved.entries, other: saved.other, notes, ...change })
 
 // ---------- Files ----------
 
 const place = (): Promise<FileSystemDirectoryHandle> => disk.folder.getDirectoryHandle(FOLDER, { create: true })
 
-async function write(name: string, content: Blob | string) {
-  const writer = await (await (await place()).getFileHandle(name, { create: true })).createWritable()
-  await writer.write(content)
-  await writer.close()
-}
+const write = async (name: string, content: Blob | string) => disk.write(name, content, await place())
 
 /** The files that are there now, without hidden ones and those that Word keeps while a file is open. */
 async function present(): Promise<Map<string, File>> {
@@ -86,18 +75,15 @@ const noteOf = ({ entries, other, private: left, unread }: Known) =>
 /** Compares the files with what was read from them. */
 export async function look() {
   const there = await present()
-  const files: FileState[] = []
-  for (const [name, file] of there) {
-    const known = saved.files[name]
-    if (!known) files.push({ name, state: 'new', note: '' })
-    else if (!(await same(file, known))) files.push({ name, state: 'changed', note: '' })
-    else files.push({ name, state: known.problem ? 'failed' : 'read', note: known.problem ?? noteOf(known) })
+  const stateOf = async (name: string): Promise<FileState> => {
+    const [file, known] = [there.get(name), saved.files[name]]
+    if (!known) return { name, state: 'new', note: '' }
+    if (!file) return known.loose && name !== NOTES ? { name, state: 'read', note: noteOf(known) } : { name, state: 'gone', note: '' }
+    if (!(await same(file, known))) return { name, state: 'changed', note: '' }
+    return { name, state: known.problem ? 'failed' : 'read', note: known.problem ?? noteOf(known) }
   }
-  for (const [name, known] of Object.entries(saved.files)) {
-    if (there.has(name)) continue
-    files.push(known.loose && name !== NOTES ? { name, state: 'read', note: noteOf(known) } : { name, state: 'gone', note: '' })
-  }
-  show({ files: files.sort((a, b) => a.name.localeCompare(b.name)) })
+  const names = union([...there.keys()], Object.keys(saved.files)).sort((a, b) => a.localeCompare(b))
+  show({ files: await Promise.all(names.map(stateOf)) })
 }
 
 /** Whether an update would change something. */
@@ -152,20 +138,16 @@ async function read(name: string, file: File): Promise<Known> {
 
 /** Reads new and changed files with AI, takes out what is gone, and joins everything. */
 export async function update() {
-  if (state.busy) return
+  if (useKnowledge.getState().busy) return
   show({ busy: 'Looking at your files…' })
   try {
     await look()
     const there = await present()
-    const todo = state.files.filter((f) => ['new', 'changed', 'failed'].includes(f.state)).map((f) => f.name)
-    for (const { name } of state.files.filter((f) => f.state === 'gone')) delete saved.files[name]
-    const work = async () => {
-      for (let name = todo.shift(); name; name = todo.shift()) {
-        saved.files[name] = await read(name, there.get(name)!)
-      }
-    }
+    const { files } = useKnowledge.getState()
+    const todo = files.filter((f) => ['new', 'changed', 'failed'].includes(f.state)).map((f) => f.name)
+    for (const { name } of files.filter((f) => f.state === 'gone')) delete saved.files[name]
     show({ busy: todo.length === 1 ? `Reading ${todo[0]}…` : todo.length ? `Reading ${todo.length} files…` : 'Joining what is known…' })
-    await Promise.all(Array.from({ length: AT_ONCE }, work))
+    await Promise.all(todo.map(limitAsync(async (name: string) => { saved.files[name] = await read(name, there.get(name)!) }, AT_ONCE)))
     await rejoin()
   } finally {
     show({ busy: null })
@@ -225,9 +207,8 @@ export async function open() {
       toast.warning(`${FILE} is damaged. It was kept as ${name}. Click “Update knowledge base” to make it again.`, { duration: Infinity, closeButton: true })
     }
   }
-  const read = async (from: FileSystemDirectoryHandle, name: string) => (await (await from.getFileHandle(name).catch(() => null))?.getFile())?.text()
-  notes = (await read(await place(), NOTES)) ?? ''
-  const before = [await read(disk.folder, OLD_NOTES), mine.notes].filter((t): t is string => !!t?.trim() && !notes.includes(t.trim()))
+  notes = (await (await disk.read(NOTES, await place()))?.text()) ?? ''
+  const before = [await (await disk.read(OLD_NOTES))?.text(), mine.notes].filter((t): t is string => !!t?.trim() && !notes.includes(t.trim()))
   if (before.length) {
     notes = [notes.trim(), ...before.map((t) => t.trim())].filter(Boolean).join('\n\n')
     await write(NOTES, notes)

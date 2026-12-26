@@ -9,16 +9,15 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Response
 from pydantic import AfterValidator, BaseModel, HttpUrl, StringConstraints, TypeAdapter
 from w3lib.url import canonicalize_url, url_query_cleaner
 
-from backend.accounts.login import User, signed_in
+from backend.accounts.login import SignedIn
 from backend.settings import AppError
 from backend.tracking.database import all_rows, database
 
 router = APIRouter()
-SignedIn = Annotated[User, Depends(signed_in)]
 
 Status = Literal["applied", "interviewing", "offer", "rejected", "withdrawn"]
 Source = Literal["manual", "extension", "gmail"]
@@ -154,8 +153,7 @@ def export(user: SignedIn) -> Response:
     file = io.StringIO()
     writer = csv.writer(file)
     writer.writerow(["Company", "Job title", "Status", "Date applied", "Link"])
-    for row in rows:
-        writer.writerow([harmless(row[name] or "") for name in ("company", "title", "status", "applied_on", "link")])
+    writer.writerows([harmless(row[name] or "") for name in ("company", "title", "status", "applied_on", "link")] for row in rows)
     # The mark at the start tells Excel that names may have letters of any language.
     return Response("\ufeff" + file.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="applications.csv"'})

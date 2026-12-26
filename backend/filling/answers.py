@@ -13,13 +13,13 @@ from backend.drafting.drafts import (
     check_draft, draft_size, is_open, job_text, MAX_PAGE_TOP, MAX_POSTING, reused_draft,
     wanted_length)
 from backend.filling.checks import check_answer
-from backend.filling.form import Answer, ASK_ONCE, CHOICES, ONLY_YOU, OTHER_COUNTRY, Sentence
+from backend.filling.form import Answer, ASK_ONCE, blank, CHOICES, ONLY_YOU, OTHER_COUNTRY, Sentence
 from backend.filling.known_answers import answer_files, asks_for_letter, known_answer
 from backend.filling.self_id import answer_self_id, decline_self_id, is_labelled, self_id_kind
 from backend.filling.simple_fields import key_of, plain
 from backend.language.english import check_english
 from backend.language.labels import WORDS
-from backend.language.text import mentions, phrase
+from backend.language.text import is_one_of, mentions, phrase
 from backend.profile.facts import usable
 from backend.profile.profile_lines import profile_lines, shared
 from backend.settings import provider
@@ -52,13 +52,13 @@ def without_model(fields, profile, posting):
     """The answers that are certain already: a draft from before, the resume, a fact, or a blank for
     what only the user can do. {field id: Answer}"""
     keys = [key_of(f) for f in fields if not f.section]
-    signing = any(plain(f.label) in map(phrase, WORDS["signing_date"]) or
+    signing = any(is_one_of(plain(f.label), WORDS["signing_date"]) or
                   mentions(f.label, WORDS["signature"]) for f in fields)
     answers = {}
     for field in fields:
         if signing and key_of(field) in ("name", "full_name") and not field.section:
             # A name next to the date of today is a signature.
-            answers[field.id] = Answer(id=field.id, status="blank", reason=ONLY_YOU["signature"], category="signature")
+            answers[field.id] = blank(field, ONLY_YOU["signature"], "signature")
         elif profile.letter and asks_for_letter(field) and len(profile.letter) <= (field.max_length or len(profile.letter)):
             answers[field.id] = Answer(id=field.id, status="draft", values=[profile.letter], category="opinion", reused=True,
                                        reason="The cover letter that you reviewed for this job",
@@ -71,7 +71,7 @@ def without_model(fields, profile, posting):
 def answer_personal(fields, profile):
     """Answers to questions about the user as a person, such as gender. {field id: Answer}"""
     fields = [f for f in fields if is_labelled(f) or f.kind in CHOICES and self_id_kind(f.label)]
-    answers = {f.id: Answer(id=f.id, status="blank", reason=ASK_ONCE) for f in fields}
+    answers = {f.id: blank(f, ASK_ONCE) for f in fields}
     saved_or_declined(fields, answers, profile)
     for answer in answers.values():
         answer.category = "demographic"
@@ -106,12 +106,12 @@ def answer_with_model(rest, profile, posting):
         except LimitReached:
             drafts = [f for f in batch if drafts_at_once() and is_open(f)]
             if drafts:  # facts matter more than drafts; the user can ask for this one later
-                answers[drafts[-1].id] = Answer(id=drafts[-1].id, status="blank", reason=left_out(), may_draft=True)
+                answers[drafts[-1].id] = blank(drafts[-1], left_out(), may_draft=True)
                 rest = [f for f in rest if f is not drafts[-1]]
             elif len(batch) > 1:
                 size = len(batch) // 2
             else:
-                answers.update({f.id: Answer(id=f.id, status="blank", reason=left_out()) for f in rest})
+                answers.update({f.id: blank(f, left_out()) for f in rest})
                 break
     return answers
 
@@ -133,7 +133,7 @@ def ask_fields(fields, profile, lines, posting):
     for number, field in numbered.items():
         answer = check_answer(field, reply.category(number), *reply.proposal(number), lines)
         if answer.status == "fill" and reply.wrong_country(number):
-            answer = Answer(id=field.id, status="blank", reason=OTHER_COUNTRY)
+            answer = blank(field, OTHER_COUNTRY)
         answers[field.id] = answer
     personal = [field for number, field in numbered.items() if reply.category(number) == "demographic"]
     if personal:
@@ -164,7 +164,7 @@ def put_in_drafts(numbered, answers, reply, lines, posting):
         if answers[field.id].status != "draft":
             continue
         if reply.draft(number) is None:
-            answers[field.id] = Answer(id=field.id, status="blank", reason="No draft was written yet", may_draft=True)
+            answers[field.id] = blank(field, "No draft was written yet", may_draft=True)
         else:
             answers[field.id] = check_draft(field, reply.draft(number), reply.names, lines, posting)
 
@@ -175,7 +175,7 @@ def note_facts(answers, profile):
     for answer in answers:
         if answer.fact is not None:
             continue
-        used = [f for f in usable(profile.facts) if f"Extra fact: {f.topic}: {f.value}" in answer.sources]
+        used = [f for f in usable(profile.facts) if f.source_text in answer.sources]
         answer.used = [f.id for f in used if f.id]
         if answer.status == "fill" and len(answer.sources) == len(used) == 1 and (
                 phrase(", ".join(answer.values)) == phrase(used[0].value)):

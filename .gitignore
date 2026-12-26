@@ -12,6 +12,9 @@ __pycache__/
 # Node dependencies
 node_modules/
 
+# The built side panel: npm --prefix web run extension
+/extension/build/
+
 # IDE & OS files
 .vscode/
 .idea/

@@ -2,46 +2,8 @@
 from uuid import uuid4
 
 import httpx
-import pytest
-from playwright.sync_api import expect, sync_playwright
-from portal.conftest import JOB, KEY, PASSWORD, URL, mailed_token, new_user
-
-
-@pytest.fixture(scope="module")
-def chromium():
-    """One browser for all tests of this file."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        yield browser
-        browser.close()
-
-
-@pytest.fixture
-def page(chromium, portal):
-    """A fresh visitor. Fails the test if the page has an error."""
-    context = chromium.new_context(viewport={"width": 1280, "height": 800}, base_url=portal, accept_downloads=True)
-    page = context.new_page()
-    problems = []
-    page.on("pageerror", lambda err: problems.append(str(err)))
-    yield page
-    context.close()
-    assert problems == []
-
-
-def log_in(page, email, password=PASSWORD):
-    page.goto("/login")
-    page.get_by_label("Email").fill(email)
-    page.get_by_label("Password").fill(password)
-    page.get_by_role("button", name="Log in").click()
-
-
-@pytest.fixture
-def me(page):
-    """Someone who is logged in, with a new account."""
-    email, _ = new_user()
-    log_in(page, email)
-    expect(page.get_by_text("Nothing here yet")).to_be_visible()
-    return email
+from playwright.sync_api import expect
+from portal.conftest import JOB, KEY, PASSWORD, URL, log_in, mailed_token, new_user
 
 
 def add(page, company, title="Bus driver", link=""):

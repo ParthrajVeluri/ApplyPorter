@@ -5,8 +5,8 @@ The extension sends JSON and gets JSON back. The exact shapes are in [server.py]
 in the database.
 
 **Who may ask.** Only a host from `hosts`, and, except for GET, only a Chrome extension from `extensions` or the
-`portal` (see [settings](settings.md)). Others get error 403. Every address except `/health` also needs a login: the
-header `Authorization: Bearer <token>`, with the token from Supabase. Without it, the reply is 401.
+`portal` (see [settings](settings.md)). Others get error 403. Every address except `/health` also needs a login, which
+comes in two cookies (see [how the login works](portal.md#how-the-login-works)). Without it, the reply is 401.
 
 **Errors.** A problem the user should know about gives status 422 and `{"error": "..."}`. A crash gives 500 with
 a general message.
@@ -29,6 +29,16 @@ a general message.
 | `POST /learn` | `facts`, `observations` (what the user filled in), `numbers` | `changes` to propose, `numbers` | No |
 | `POST /classify` | `topics` (fact id → topic, never the answer) | For each: `private`, `kind`, `maybe_private` | No |
 | `POST /tidy` | `facts` without their answers, `numbers` | `similar` pairs and `unused` ids, `numbers` | No |
+
+## The login
+
+`POST` is only for the portal. None of these replies has a token in it.
+
+| Address | What goes in | What comes back |
+|---|---|---|
+| `GET /session` | Nothing | `id` and `email` of the user, or 401 |
+| `POST /session` | `access_token`, `refresh_token`: what Supabase gave the portal | `id` and `email`, and the cookies |
+| `DELETE /session` | Nothing | Nothing. The login has ended, for the portal and the extension |
 
 ## The list of applications
 

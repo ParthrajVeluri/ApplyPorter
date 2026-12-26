@@ -11,7 +11,7 @@ from backend.knowledge.join import Joined, same_entry
 from backend.knowledge.read_file import Entry, Statement
 from backend.language import similar
 from backend.language.text import phrase, strings, words
-from backend.profile.facts import relevant
+from backend.profile.facts import relevant, within
 from backend.settings import settings
 
 MAX_POSTING = 6000  # characters of the job description
@@ -126,20 +126,21 @@ SECTIONS = {"award": "Awards", "other": "Additional Information"}  # headings of
 
 def fitting(entries, questions):
     """The entries that fit the job best, as many as the settings allow."""
+    def text(entry):
+        """Everything that an entry says."""
+        return " ".join([entry.name, entry.role, *entry.skills, *(fact.text for fact in entry.facts)])
+
+    def size(entry):
+        """About how many tokens an entry takes in a prompt."""
+        return len(text(entry).encode()) / 3.8
+
     left = settings()["openai"]["max_reference_tokens"]
-    texts = [" ".join([e.name, e.role, *e.skills, *(f.text for f in e.facts)]) for e in entries]
-    sizes = [len(text.encode()) / 3.8 for text in texts]
-    if not left or sum(sizes) <= left:
+    if not left or sum(map(size, entries)) <= left:
         return entries
-    rows = similar.closeness(questions, [text[:400] for text in texts]) or [
-        [len(set(words(q)) & set(words(text))) for text in texts] for q in questions]
+    rows = similar.closeness(questions, [text(e)[:400] for e in entries]) or [
+        [len(set(words(q)) & set(words(text(e)))) for e in entries] for q in questions]
     best = [max((row[i] for row in rows), default=0) for i in range(len(entries))]
-    chosen = set()
-    for i in sorted(range(len(entries)), key=lambda i: -best[i]):
-        if sizes[i] <= left:
-            chosen.add(i)
-            left -= sizes[i]
-    return [entry for i, entry in enumerate(entries) if i in chosen]
+    return within(entries, sorted(range(len(entries)), key=lambda i: -best[i]), size, left)
 
 
 def add_knowledge(pool, entries, other):

@@ -1,6 +1,6 @@
 // Counts what this page of the application has used, because the server keeps nothing. The count goes
 // along with every request, so that the server can keep to its limit. Costs are shown in dev mode only.
-import { $ } from "./dom.js";
+import { show } from "./state.js";
 
 const NOTHING = { before: 0, questions: 0, drafts: 0 };
 export let use = { ...NOTHING, pages: false }; // of this page
@@ -47,8 +47,8 @@ export async function count({ page, spent }, separate) {
 function showCosts(limit) {
   const all = Object.values(application.pages);
   const more = all.length > 1 || all[0] !== use.before;
-  $("cost").textContent = (use.before ? `This page cost about ${cents(use.before)}${limit ? ` (limit ${cents(limit)})` : ""}.`
+  const cost = (use.before ? `This page cost about ${cents(use.before)}${limit ? ` (limit ${cents(limit)})` : ""}.`
     : "This page needed no AI, so it cost nothing.") +
     (more ? ` This application so far: ${cents(all.reduce((a, b) => a + b, 0))}.` : "");
-  $("usage").textContent = `${total.calls} calls, ${total.tokens_in} tokens in (${total.tokens_reused} reused), ${total.tokens_out} out`;
+  show({ costs: { cost, usage: `${total.calls} calls, ${total.tokens_in} tokens in (${total.tokens_reused} reused), ${total.tokens_out} out` } });
 }

@@ -2,8 +2,9 @@
 import { FileTextIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router'
+import { Ask } from '@/components/ask'
 import { Facts } from '@/components/profile/facts'
-import { Ask, FileButton, Row } from '@/components/profile/parts'
+import { FileButton, Row } from '@/components/profile/parts'
 import { Place } from '@/components/profile/place'
 import { Reference } from '@/components/profile/reference'
 import { ResumeEditor } from '@/components/profile/resume-editor'
@@ -71,7 +72,7 @@ function ResumeFile({ dirty }: { dirty: { current: boolean } }) {
   return (
     <div>
       <Row icon={<FileTextIcon />} title={file ?? 'Resume'} text={state} live>
-        <FileButton accept={RESUMES} disabled={!!busy} variant={file && resume ? 'outline' : 'default'} onFile={(chosen) => careful(() => chooseResume(chosen))}>
+        <FileButton accept={RESUMES} disabled={!!busy} variant={file && resume ? 'outline' : 'default'} onFiles={([chosen]) => careful(() => chooseResume(chosen))}>
           {file && resume ? 'Replace' : 'Choose resume'}
         </FileButton>
       </Row>

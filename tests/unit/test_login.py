@@ -1,9 +1,11 @@
 """Who may use the server, without the real Supabase. tests/portal/ has the tests with it."""
 import time
+from uuid import uuid4
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi import Response
 from fastapi.testclient import TestClient
 from test_model import config  # noqa: F401  (a fixture)
 
@@ -33,7 +35,7 @@ def client(config, monkeypatch):  # noqa: F811
 def ask(client, key=KEY, algorithm="ES256", **changes):
     content = {name: value for name, value in (RIGHT | {"exp": time.time() + 60} | changes).items() if value is not None}
     token = jwt.encode(content, key, algorithm=algorithm)
-    return client.post("/classify", json={"topics": {}}, headers={"Authorization": f"Bearer {token}"}).status_code
+    return client.post("/classify", json={"topics": {}}, headers={"Cookie": f"{login.ACCESS}={token}"}).status_code
 
 
 def test_only_real_tokens_are_accepted(client):
@@ -59,6 +61,24 @@ def test_the_login_can_be_switched_off_only_in_dev_mode(client, config):  # noqa
     assert client.post("/classify", json={"topics": {}}).status_code == 200
     assert client.get("/applications").status_code == 401  # the list always needs one
     assert client.get("/health").json()["login"] is None
+
+
+def test_the_cookies_are_only_sent_encrypted_on_a_real_server(config):  # noqa: F811
+    for portal, secure in (("http://localhost:5173", False), ("https://portal.example", True)):
+        config(f"[server]\nportal = {portal}")
+        reply = Response()
+        login.keep(reply, jwt.encode({"exp": time.time() + 3600}, KEY, algorithm="ES256"), "refresh")
+        cookies = reply.headers.getlist("set-cookie")
+        assert len(cookies) == 2 and all(("Secure" in c) == secure and "HttpOnly" in c for c in cookies)
+
+
+def test_every_address_needs_a_login(client):
+    free = {("GET", "/health"), ("POST", "/session"), ("DELETE", "/session")}
+    addresses = {(method.upper(), path) for path, methods in server.app.openapi()["paths"].items() for method in methods}
+    assert free < addresses
+    for method, path in addresses - free:
+        reply = client.request(method, path.replace("{number}", str(uuid4())), json={} if method != "GET" else None)
+        assert reply.status_code == 401, (method, path)
 
 
 def test_links_to_the_same_job():

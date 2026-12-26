@@ -5,13 +5,13 @@ import re
 
 import pytest
 from conftest import ROOT
-from fastapi.routing import APIRoute
 
 import server
 from backend.settings import DEFAULTS
 
 PYTHON = [*ROOT.glob("*.py"), *ROOT.glob("backend/**/*.py"), *ROOT.glob("dev/*.py"), *ROOT.glob("tests/**/*.py")]
-SCRIPTS = [*ROOT.glob("extension/*.js"), *ROOT.glob("extension/p*/*.js"), *ROOT.glob("extension/shared/*.js")]
+SCRIPTS = [*ROOT.glob("extension/*.js"), *ROOT.glob("extension/p*/*.js"), *ROOT.glob("extension/shared/*.js"),
+           *ROOT.glob("web/src/panel/*.tsx")]
 GUIDES = [ROOT / "README.md", ROOT / "CLAUDE.md", *ROOT.glob("docs/*.md")]
 FUNCTION = re.compile(r"^ *(?:export )?(?:async )?function (\w+)|^export const (\w+) = (?:async )?\(")
 
@@ -36,7 +36,7 @@ def test_scripts_are_explained(path):
     lines = path.read_text(encoding="utf-8").splitlines()
     assert lines[0].startswith("//"), "The file does not say what it is for"
     missing = [found[1] or found[2] for before, line in zip(["", *lines], lines)
-               if (found := FUNCTION.match(line)) and not before.strip().startswith("//")]
+               if (found := FUNCTION.match(line)) and not before.strip().startswith(("//", "/**"))]
     assert missing == []
 
 
@@ -60,8 +60,8 @@ def test_every_setting_is_explained():
 
 def test_every_address_is_explained():
     guide = (ROOT / "docs/api.md").read_text(encoding="utf-8")
-    addresses = [f"{method} {route.path}" for route in server.app.routes if isinstance(route, APIRoute) for method in route.methods]
-    assert len(addresses) >= 9 and [a for a in addresses if a not in guide] == []
+    addresses = [f"{method.upper()} {path}" for path, methods in server.app.openapi()["paths"].items() for method in methods]
+    assert len(addresses) >= 25 and [a for a in addresses if a not in guide] == []
 
 
 @pytest.mark.parametrize("path", GUIDES, ids=name_of)

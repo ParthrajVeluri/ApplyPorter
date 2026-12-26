@@ -1,29 +1,14 @@
 // The resume and the folder: choosing, reading, saving, exporting and importing.
-import { $, element, openTab } from "./dom.js";
 import { loadDrafts } from "./drafts.js";
-import { showFacts } from "./fact-list.js";
 import { changeFacts, classifyFacts, mergeFacts, parseFacts } from "./facts.js";
 import { learnFrom } from "./learning.js";
+import { openTab, show } from "./state.js";
 import { disk, pack, profile, recall, remember } from "./storage.js";
 import * as shared from "../shared/resume.js";
 import { parseResume, readAgain, readResumeFile, save } from "../shared/resume.js";
 
 // Shows the resume, the folder and the facts as they are now.
-export function showProfile() {
-  const { resume, file } = profile;
-  $("place").textContent = disk.folder ? `“${disk.folder.name}” on this device`
-    : "The browser, until Chrome closes. Choose a folder to keep it.";
-  $("pick-folder").textContent = disk.folder ? "Change" : "Choose";
-  $("transfer").hidden = !!disk.folder;
-  const readAs = resume && `read as ${resume.contact.name || "no name found"}`;
-  $("resume-state").textContent = !resume ? (file ? `${file.name} was not read yet. Choose it again.` : "None yet") : file ? `${file.name}, ${readAs}`
-    : `${readAs[0].toUpperCase()}${readAs.slice(1)}. Choose the original file too, so it can be attached.`;
-  $("resume-action").textContent = file && resume ? "Replace" : "Choose";
-  $("export-resume").disabled = !resume;
-  $("attach-name").textContent = file?.name || "No file chosen yet";
-  $("fill").disabled = !resume;
-  showFacts();
-}
+export const showProfile = () => show({ profile: { ...profile }, folder: disk.folder?.name ?? null });
 
 // ---------- Saving and loading ----------
 
@@ -39,7 +24,7 @@ export async function load() {
       disk.folder = known;
       await loadFolder();
     } else {
-      $("reconnect-box").hidden = false; // asking again needs a click
+      show({ reconnect: true }); // asking again needs a click
     }
   }
   if (!disk.folder) {
@@ -67,7 +52,7 @@ export async function useFolder(handle) {
   }
   disk.folder = handle;
   try { await loadFolder(); } catch (err) { disk.folder = null; throw err; } finally { showProfile(); }
-  $("reconnect-box").hidden = true;
+  show({ reconnect: false });
   learnFrom([]); // answers that could not be saved while the folder was not available
 }
 
@@ -87,15 +72,13 @@ export async function reconnect() {
 
 // Lets the server read the resume file, and lists what the user should check in the result.
 async function readResume() {
-  $("fill").disabled = true;
-  const waiting = (time) => { $("resume-state").textContent = `Reading your resume… ${time}`; };
-  waiting("");
+  show({ reading: "" });
   try {
-    const notes = await readResumeFile({ waiting });
-    $("resume-check").hidden = !notes.length;
-    $("resume-check").querySelector("summary").textContent = `${notes.length} things to check in resume.json`;
-    $("resume-check").querySelector("ul").replaceChildren(...notes.map((n) => element("li", n)));
-  } finally { showProfile(); }
+    show({ notes: await readResumeFile({ waiting: (time) => show({ reading: time }) }) });
+  } finally {
+    show({ reading: null });
+    showProfile();
+  }
 }
 
 // Takes a resume file and has it read. Choosing the same file again reads it again.

@@ -3,6 +3,10 @@
 const fire = (el, type, Kind = Event, more = {}) =>
   el.dispatchEvent(new Kind(type, { bubbles: true, cancelable: true, composed: true, ...more }));
 
+const fireKey = (el, type, key, code, keyCode) => fire(el, type, KeyboardEvent, { key, code, keyCode, which: keyCode });
+// Presses a key that has a name, such as Backspace.
+const pressKey = (el, name, keyCode, types = ["keydown", "keyup"]) => types.forEach((type) => fireKey(el, type, name, name, keyCode));
+
 // While the panel has the keyboard focus the browser holds back the page's focus events,
 // and scripted dropdowns wait for them. Send them if they did not arrive.
 function focus(el, on) {
@@ -28,6 +32,15 @@ function setValue(el, value) {
   fire(el, "change");
 }
 
+// Chooses options of a plain dropdown.
+function select(el, options) {
+  focus(el, true);
+  for (const option of options) option.selected = true;
+  fire(el, "input");
+  fire(el, "change");
+  focus(el, false);
+}
+
 // A whole click with the mouse, because some pages react to its first part only.
 function press(el) {
   for (const [type, Kind] of [["pointerdown", PointerEvent], ["mousedown", MouseEvent],
@@ -38,8 +51,7 @@ function press(el) {
 // Lists that were already open belong to another field, never to the one being opened.
 const strangers = new WeakMap();
 const allLists = () => [...document.querySelectorAll("[role=listbox]")].filter(visible);
-const linkedLists = (el) => (el.getAttribute("aria-controls") || el.getAttribute("aria-owns") || "")
-  .split(/\s+/).map((id) => id && document.getElementById(id)).filter(Boolean);
+const linkedLists = (el) => elementsOf(el.getAttribute("aria-controls") || el.getAttribute("aria-owns"));
 
 // The options of an open dropdown.
 function menuOptions(el) {
@@ -62,11 +74,7 @@ async function openMenu(el) {
 
 // Closes a dropdown without choosing anything.
 async function closeMenu(el) {
-  if (el.getAttribute("aria-expanded") === "true") {
-    for (const type of ["keydown", "keyup"]) {
-      fire(el, type, KeyboardEvent, { key: "Escape", code: "Escape", keyCode: 27 });
-    }
-  }
+  if (el.getAttribute("aria-expanded") === "true") pressKey(el, "Escape", 27);
   focus(el, false);
   await until(() => !menuOptions(el).length, 1000);
 }
@@ -74,13 +82,13 @@ async function closeMenu(el) {
 // Types into a search-as-you-type field and returns what the page suggests.
 async function search(id, text) {
   const { el } = fields.get(id);
-  const old = new Set(menuOptions(el).map((o) => clean(o.textContent)));
+  const old = new Set(textsOf(menuOptions(el)));
   strangers.set(el, new Set(allLists()));
   focus(el, true);
   setValue(el, text);
   let last = "";
   const suggestions = () => {
-    const now = menuOptions(el).map((o) => clean(o.textContent));
+    const now = textsOf(menuOptions(el));
     const settled = now.length && now.join("|") === last && now.some((o) => !old.has(o));
     last = now.join("|");
     return settled && now;
@@ -90,8 +98,8 @@ async function search(id, text) {
   if (found) return found;
   if (el.value !== text) setValue(el, text); // some empty themselves shortly after losing the focus
   // Workday's search field only searches after Enter. Nothing can be submitted meanwhile.
-  for (const type of ["keydown", "keypress", "keyup"]) fire(el, type, KeyboardEvent, { key: "Enter", code: "Enter", keyCode: 13 });
-  return await until(suggestions, 2500) || menuOptions(el).map((o) => clean(o.textContent));
+  pressKey(el, "Enter", 13, ["keydown", "keypress", "keyup"]);
+  return await until(suggestions, 2500) || textsOf(menuOptions(el));
 }
 
 // Empties a search field for which nothing suitable was suggested.
@@ -115,49 +123,54 @@ async function withoutSubmitting(action) {
   }
 }
 
+const REFUSED = "The page did not accept the choice";
+
 // Enters the answer in a field. Returns what went wrong, or "".
 async function enter(id, values) {
   const field = fields.get(id);
-  const { el, kind, options } = field;
-  if (!el.isConnected) return "The field disappeared from the page";
-
-  if (field.members) {
-    for (const [text, box] of options) {
-      if (values.includes(text) && !isOn(box)) {
-        box.click();
-        await wait(30);
-        if (!isOn(box)) return "The page did not accept the choice";
-      }
-    }
-    return "";
-  }
+  if (!field.el.isConnected) return "The field disappeared from the page";
   if (field.date) return await dates.enter(field.date, values[0]);
-  if (field.combo) {
-    let menu = menuOptions(el);
-    if (!menu.length) menu = await openMenu(el);
-    const option = menu.find((o) => clean(o.textContent) === values[0]);
-    if (!option) { await closeMenu(el); return "The option was not in the menu"; }
-    press(option);
-    const shown = await until(() => comboValue(el) || (!el.matches(MENU_BUTTON) && clean(el.textContent)), 600);
-    if (el.isConnected) await closeMenu(el);
-    return shown ? "" : "The page did not accept the choice";
+  const way = field.members ? tick : field.combo ? pick : field.el.tagName === "SELECT" ? choose : write;
+  return await way(field, values);
+}
+
+// Radios, checkboxes and Yes/No buttons.
+async function tick({ options }, values) {
+  for (const [text, box] of options) {
+    if (!values.includes(text) || isOn(box)) continue;
+    box.click();
+    await wait(30);
+    if (!isOn(box)) return REFUSED;
   }
+  return "";
+}
+
+// A dropdown that the page built itself.
+async function pick({ el }, [value]) {
+  const now = menuOptions(el);
+  const option = (now.length ? now : await openMenu(el)).find((o) => clean(o.textContent) === value);
+  if (!option) { await closeMenu(el); return "The option was not in the menu"; }
+  press(option);
+  const shown = await until(() => comboValue(el) || (!el.matches(MENU_BUTTON) && clean(el.textContent)), 600);
+  if (el.isConnected) await closeMenu(el);
+  return shown ? "" : REFUSED;
+}
+
+// A plain dropdown.
+function choose({ el, options }, values) {
+  select(el, [...options].filter(([text]) => values.includes(text)).map(([, option]) => option));
+  return values.every((v) => options.get(v)?.selected) ? "" : REFUSED;
+}
+
+// Text.
+async function write({ el, kind }, [value]) {
   focus(el, true);
-  if (el.tagName === "SELECT") {
-    for (const [text, option] of options) {
-      if (values.includes(text)) option.selected = true;
-    }
-    fire(el, "input");
-    fire(el, "change");
-    focus(el, false);
-    return values.every((v) => options.get(v)?.selected) ? "" : "The page did not accept the choice";
-  }
-  setValue(el, values[0]);
+  setValue(el, value);
   focus(el, false);
   await wait(30);
   // Phone fields may add spaces or brackets; anything else must stay as entered.
-  const same = kind === "tel" ? el.value.replace(/\D/g, "").endsWith(values[0].replace(/\D/g, "").slice(-7))
-    : el.value.trim() === values[0].trim().replace(/\r\n/g, "\n");
+  const same = kind === "tel" ? el.value.replace(/\D/g, "").endsWith(value.replace(/\D/g, "").slice(-7))
+    : el.value.trim() === value.trim().replace(/\r\n/g, "\n");
   return same ? "" : "The page changed or refused the value";
 }
 

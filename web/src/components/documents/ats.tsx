@@ -2,11 +2,9 @@
 // far as that is known, but it is not their score, and the page says so.
 import { CheckIcon, CircleHelpIcon, PlusIcon, RefreshCwIcon, XIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { NoteForm } from '@/components/documents/note-form'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import type { Condition, Match, Tailored, Term } from '@/lib/documents/store'
-import { attempt } from '@/lib/attempt'
-import { addNote } from '@/lib/knowledge'
 
 export function Ats({ doc, found, busy, onAgain }: { doc: Tailored; found: Match | null; busy: boolean; onAgain: () => void }) {
   const [added, setAdded] = useState<string[]>([])
@@ -84,15 +82,6 @@ const Terms = ({ terms, sources = false }: { terms: Term[]; sources?: boolean })
 /** Asks what the user did with something that the job wants. The answer goes into their notes. */
 function Missing({ terms, onAdded }: { terms: Term[]; onAdded: (term: string) => void }) {
   const [chosen, setChosen] = useState<string | null>(null)
-  const [text, setText] = useState('')
-  const add = () =>
-    attempt(async () => {
-      if (!chosen || !text.trim()) return
-      await addNote(`${chosen}: ${text.trim()}`)
-      onAdded(chosen)
-      setChosen(null)
-      setText('')
-    })
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
@@ -103,13 +92,14 @@ function Missing({ terms, onAdded }: { terms: Term[]; onAdded: (term: string) =>
         ))}
       </div>
       {chosen && (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
-          <label className="min-w-0 flex-1 basis-72 space-y-1.5">
-            <span>What did you do with “{chosen}”, and where?</span>
-            <Input autoFocus value={text} placeholder="Used it at Example Ltd in 2028 to plan 12 routes" onChange={(e) => setText(e.target.value)} />
-          </label>
-          <Button type="submit" disabled={!text.trim()}>Add to my notes</Button>
-        </form>
+        <NoteForm
+          key={chosen}
+          focus
+          about={chosen}
+          question={`What did you do with “${chosen}”, and where?`}
+          example="Used it at Example Ltd in 2028 to plan 12 routes"
+          onAdded={() => { onAdded(chosen); setChosen(null) }}
+        />
       )}
     </div>
   )

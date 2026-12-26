@@ -7,15 +7,14 @@ const dates = (() => {
   const plain = (text) => clean(text).toLowerCase().replace(/\.$/, "");
 
   // Name of a month -> its number.
-  const MONTHS = new Map();
-  for (const month of ["long", "short"]) {
-    const format = new Intl.DateTimeFormat("en", { month, timeZone: "UTC" });
-    for (let i = 0; i < 12; i++) MONTHS.set(plain(format.format(Date.UTC(2024, i, 1))), i + 1);
-  }
-  MONTHS.set("sept", 9);
+  const monthName = (number, month) => new Intl.DateTimeFormat("en", { month, timeZone: "UTC" }).format(Date.UTC(2024, number - 1, 1));
+  const MONTHS = new Map([["sept", 9]]);
+  for (let i = 1; i <= 12; i++) for (const length of ["long", "short"]) MONTHS.set(plain(monthName(i, length)), i);
   const wordsOf = (text) => clean(text).toLowerCase().match(/\p{L}+|\d+/gu) || [];
 
   const digits = (text) => /^\s*\d{1,4}\s*$/.test(text || "") ? Number(text) : null;
+  const numberIn = (text) => digits(text) ?? MONTHS.get(plain(text)) ?? null; // also of a month's name
+  const joined = (numbers) => numbers.map((n) => String(n).padStart(2, "0")).join("-");
   const split = (iso) => { const [year, month, day] = iso.split("-").map(Number); return { year, month, day }; };
 
   // Whether a text says this date, in any order and wording.
@@ -31,28 +30,29 @@ const dates = (() => {
 
   // ---------- One box: which format it wants ----------
 
-  const Y = "yyyy|yy", M = "m{1,4}", D = "dd?", S = "[\\s./,\\-]{0,2}";
-  const MASKS = [[D, M, Y], [M, D, Y], [Y, M, D], [M, Y], [Y, M]].map((p, i) => [
-    [["day", "month", "year"], ["month", "day", "year"], ["year", "month", "day"], ["month", "year"], ["year", "month"]][i],
-    new RegExp(`(?<![\\p{L}\\p{N}])${p.map((x) => `(${x})`).join(`(${S})`)}(?![\\p{L}\\p{N}])`, "iu")]);
+  const TOKENS = { year: "(yyyy|yy)", month: "(m{1,4})", day: "(dd?)" };
+  const ORDERS = ["day month year", "month day year", "year month day", "month year", "year month"].map((order) => order.split(" "));
+  const [DMY, MDY, YMD, MY, YM] = ORDERS;
+  const MASKS = ORDERS.map((order) => new RegExp(`(?<![\\p{L}\\p{N}])${order.map((part) => TOKENS[part]).join("([\\s./,\\-]{0,2})")}(?![\\p{L}\\p{N}])`, "iu"));
 
   // { order, tokens, separators } from a text such as "MM/DD/YYYY" or an example such as "31.12.2024".
   function maskIn(text) {
     text = clean(text);
     if (!text || /\bhh?\s*[:.]\s*mm/i.test(text)) return null; // the time is not known
-    for (const [order, pattern] of MASKS) {
-      const found = pattern.exec(text);
-      if (found) return { order, tokens: order.map((_, i) => found[1 + 2 * i]), separators: order.slice(1).map((_, i) => found[2 + 2 * i]) };
+    for (const [at, pattern] of MASKS.entries()) {
+      const found = pattern.exec(text)?.slice(1); // a token, a separator, a token ...
+      if (found) return { order: ORDERS[at], tokens: found.filter((_, i) => i % 2 === 0), separators: found.filter((_, i) => i % 2) };
     }
     const sample = /(?<![\d./-])(\d{1,4})([./-])(\d{1,4})(?:\2(\d{4}))?(?![\d./-])/.exec(text) || /(?<!\d)(\d{4})-(\d\d)-(\d\d)(?!\d)/.exec(text);
     if (!sample) return null;
-    const [, a, sep, b, c] = sample;
-    const token = (n, part) => part === "year" ? "yyyy" : (part === "month" ? "m" : "d").repeat(n.length);
-    const make = (order, numbers) => ({ order, tokens: order.map((p, i) => token(numbers[i], p)), separators: order.slice(1).map(() => sep) });
-    if (c) return +a > 12 && +b <= 12 ? make(["day", "month", "year"], [a, b, c]) : +b > 12 && +a <= 12 ? make(["month", "day", "year"], [a, b, c]) : null;
-    const iso = /(?<!\d)(\d{4})([./-])(\d\d)\2(\d\d)(?!\d)/.exec(text);
-    if (iso) return { order: ["year", "month", "day"], tokens: ["yyyy", "mm", "dd"], separators: [iso[2], iso[2]] };
-    return b.length === 4 && +a <= 12 && +b > 1900 ? make(["month", "year"], [a, b]) : a.length === 4 && +b <= 12 && +a > 1900 ? make(["year", "month"], [a, b]) : null;
+    const [, a, separator, b, c] = sample;
+    const iso = !c && /(?<!\d)(\d{4})([./-])(\d\d)\2(\d\d)(?!\d)/.exec(text);
+    if (iso) return { order: YMD, tokens: ["yyyy", "mm", "dd"], separators: [iso[2], iso[2]] };
+    // A number above 12 is not a month. If none is, the order is not known.
+    const order = c ? (+a > 12 && +b <= 12 ? DMY : +b > 12 && +a <= 12 ? MDY : null)
+      : b.length === 4 && +a <= 12 && +b > 1900 ? MY : a.length === 4 && +b <= 12 && +a > 1900 ? YM : null;
+    const tokens = order?.map((part, i) => part === "year" ? "yyyy" : part[0].repeat([a, b][i].length));
+    return order && { order, tokens, separators: order.slice(1).map(() => separator) };
   }
 
   // A date in the format that a box wants.
@@ -60,12 +60,9 @@ const dates = (() => {
     const date = split(iso);
     return order.map((part, i) => {
       const size = tokens[i].length;
-      let text = String(date[part]);
-      if (part === "year") text = size === 2 ? text.slice(-2) : text;
-      else if (part === "month" && size > 2) {
-        text = new Intl.DateTimeFormat("en", { month: size === 3 ? "short" : "long", timeZone: "UTC" }).format(Date.UTC(2024, date.month - 1, 1));
-      } else text = text.padStart(size, "0");
-      return (i ? separators[i - 1] : "") + text;
+      const text = part === "month" && size > 2 ? monthName(date.month, size === 3 ? "short" : "long")
+        : part === "year" ? String(date.year).slice(-size) : String(date[part]).padStart(size, "0");
+      return (separators[i - 1] ?? "") + text;
     }).join("");
   }
 
@@ -77,20 +74,21 @@ const dates = (() => {
       parts = mask.tokens.map((t) => parts[0].slice(at, at += t.length)).filter(Boolean);
     }
     if (!mask || parts.length !== mask.order.length) return clean(text);
-    const date = Object.fromEntries(mask.order.map((p, i) => [p, digits(parts[i]) ?? MONTHS.get(plain(parts[i]))]));
-    if (date.year < 100) date.year += 2000;
-    return mask.order.every((p) => date[p]) ? PARTS.filter((p) => date[p]).map((p) => String(date[p]).padStart(2, "0")).join("-") : clean(text);
+    const date = Object.fromEntries(mask.order.map((p, i) => [p, numberIn(parts[i])]));
+    if (date.year !== null && date.year < 100) date.year += 2000;
+    return mask.order.every((p) => date[p]) ? joined(PARTS.filter((p) => date[p]).map((p) => date[p])) : clean(text);
   }
 
   const PICKER = /date-?_?picker|datepicker|flatpickr|date-?input|calendar/i;
   const CALENDAR_BUTTON = /calendar|choose date|pick a date|select date|open date/i;
   const classOf = (el) => String(el?.getAttribute?.("class") || "");
+  const describe = (el, ...more) => [el.getAttribute("aria-label"), el.getAttribute("title"), classOf(el), ...more].join(" ");
   // The button next to a box that opens a calendar, or null.
   function calendarButton(el) {
     for (let box = el.parentElement, i = 0; box && i < 4; box = box.parentElement, i++) {
       if (box.querySelectorAll("input:not([type=hidden]), select, textarea").length > 3) return null;
       const found = [...box.querySelectorAll("button, [role=button], a, [class*=calendar i]")].find((b) => b !== el && visible(b) && !b.contains(el) &&
-        CALENDAR_BUTTON.test([b.getAttribute("aria-label"), b.title, b.dataset.automationId === "dateIcon" ? "calendar" : "", classOf(b), b.querySelector("svg")?.getAttribute("class")].join(" ")));
+        (b.dataset.automationId === "dateIcon" || CALENDAR_BUTTON.test(describe(b, classOf(b.querySelector("svg"))))));
       if (found) return found;
     }
     return null;
@@ -110,7 +108,7 @@ const dates = (() => {
       ...[...(el.labels || [])].map(textOnly)].map((t) => label(t || ""));
     const named = PARTS.find((part) => names.some((n) => NAMES[part].test(n)));
     if (el.tagName !== "SELECT") return named || null;
-    const texts = [...el.options].filter((o) => o.value && !o.disabled).map((o) => clean(o.textContent));
+    const texts = textsOf(choices(el.options));
     const numbers = texts.map(digits);
     if (texts.length === 12 && texts.every((t, i) => MONTHS.has(plain(t)) || numbers[i] === i + 1)) return "month";
     if (texts.length >= 28 && texts.length <= 31 && numbers.every((n, i) => n === i + 1)) return "day";
@@ -134,13 +132,12 @@ const dates = (() => {
       if (!members.every((m) => box.contains(m))) continue;
       if (everything(box).length) break;
       const legend = box.querySelector("legend");
-      const names = [legend && textOnly(legend), ...(box.getAttribute("aria-labelledby") || "").split(/\s+/)
-        .map((id) => id && document.getElementById(id)).filter(Boolean).map((e) => clean(e.textContent)), box.getAttribute("aria-label")];
+      const names = [legend && textOnly(legend), ...textsOf(elementsOf(box.getAttribute("aria-labelledby"))), box.getAttribute("aria-label")];
       const name = names.map((n) => clean(n)).find((n) => n && (!ANNOUNCED.test(n) || n === clean(legend?.textContent)));
       if (name) return name;
     }
     if (members.length === 1 && !partOf(members[0])) return ownLabel(members[0]) || nearbyText(members, []);
-    const near = nearbyText(members, members.flatMap((m) => m.tagName === "SELECT" ? [...m.options].map((o) => clean(o.textContent)) : []));
+    const near = nearbyText(members, members.flatMap((m) => textsOf(m.options || [])));
     return clean(near.replace(/current value is\s*[\w/.-]+/i, " ").replace(/(\s*(mm|dd|yyyy|[./-]))+\s*$/i, "")) ||
       (members.length === 1 ? ownLabel(members[0]) : "");
   }
@@ -185,7 +182,7 @@ const dates = (() => {
     const dates = [];
     for (const el of document.querySelectorAll("input")) {
       if (taken.has(el) || !["text", "tel", "search"].includes(el.type) || el.disabled || !visible(el) || el.closest("[role=combobox]:not(input)")) continue;
-      const described = (el.getAttribute("aria-describedby") || "").split(/\s+/).map((id) => id && document.getElementById(id)?.textContent);
+      const described = textsOf(elementsOf(el.getAttribute("aria-describedby")));
       const texts = [el.placeholder, el.dataset.dateFormat, el.dataset.format, el.getAttribute("aria-placeholder"), el.value, ownLabel(el), ...described, el.title, nearbyText([el], [])];
       const mask = texts.map((t) => t && maskIn(t)).find(Boolean) || null;
       const button = calendarButton(el);
@@ -222,21 +219,18 @@ const dates = (() => {
     el.closest("[data-automation-id=dateInputWrapper]")?.querySelector(`[data-automation-id=${el.dataset.automationId.replace("-input", "")}-display]`);
   // The number in one part of a date, or null if it is empty.
   function number(el) {
-    if (el.tagName === "SELECT") {
-      const text = clean(el.selectedOptions[0]?.textContent);
-      return el.selectedOptions[0]?.value ? digits(text) ?? MONTHS.get(plain(text)) ?? null : null;
-    }
+    if (el.tagName === "SELECT") return el.value ? numberIn(el.selectedOptions[0].textContent) : null;
     const over = display(el);
     if (over) return digits(over.textContent);
     if ("value" in el && el.tagName === "INPUT") return digits(el.value);
-    return digits(el.getAttribute("aria-valuenow")) ?? digits(el.textContent) ?? MONTHS.get(plain(el.textContent)) ?? null;
+    return digits(el.getAttribute("aria-valuenow")) ?? numberIn(el.textContent);
   }
 
   // The date in a field as 2027-02-01, 2027-02 or 2027, or "" if it is empty.
   function read({ parts, el, mask }) {
     if (parts) {
       const found = PARTS.filter((p) => parts[p]).map((p) => number(parts[p]));
-      return found.every((n) => n !== null) ? found.map((n) => String(n).padStart(2, "0")).join("-") : "";
+      return found.includes(null) ? "" : joined(found);
     }
     if (el.tagName === "BUTTON") return clean(el.textContent) === empty.get(el) ? "" : clean(el.textContent);
     return maskIn(el.value) && !/\d/.test(el.value) ? "" : readText(el.value, mask);
@@ -245,33 +239,25 @@ const dates = (() => {
 
   // ---------- Writing ----------
 
-  const key = (el, type, k, code, keyCode) => fire(el, type, KeyboardEvent, { key: k, code, keyCode, which: keyCode });
-
-  // Presses a key that has a name, such as Backspace.
-  function named(el, name, code) {
-    key(el, "keydown", name, name, code);
-    key(el, "keyup", name, name, code);
-  }
-
   // Types one character as the browser would: if the page does not handle the key itself, the
   // character goes into the box.
   function type(el, ch) {
     const code = /\d/.test(ch) ? `Digit${ch}` : "", number = ch.charCodeAt(0), box = el.tagName === "INPUT";
     const before = box ? el.value : el.textContent;
-    const go = key(el, "keydown", ch, code, number) && key(el, "keypress", ch, code, number) &&
+    const go = fireKey(el, "keydown", ch, code, number) && fireKey(el, "keypress", ch, code, number) &&
       fire(el, "beforeinput", InputEvent, { inputType: "insertText", data: ch });
     if (go && el.isConnected && (box ? el.value : el.textContent) === before) {
       if (box) Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, digits(before) === null ? ch : before + ch);
       else el.textContent = digits(before) === null ? ch : before + ch;
       fire(el, "input", InputEvent, { inputType: "insertText", data: ch });
     }
-    key(el, "keyup", ch, code, number);
+    fireKey(el, "keyup", ch, code, number);
   }
 
   // Empties a part of a date and types a number in it.
   async function typeNumber(el, value) {
     for (let i = 0; i < 4 && number(el) !== null; i++) {
-      named(el, "Backspace", 8);
+      pressKey(el, "Backspace", 8);
       if (number(el) !== null && el.tagName === "INPUT" && !display(el)) setValue(el, "");
       await wait(10);
     }
@@ -284,7 +270,7 @@ const dates = (() => {
     for (let i = 0; i < 150 && number(el) !== wanted; i++) {
       const before = number(el);
       const up = before === null || before < wanted;
-      named(el, up ? "ArrowUp" : "ArrowDown", up ? 38 : 40);
+      pressKey(el, up ? "ArrowUp" : "ArrowDown", up ? 38 : 40);
       await wait(i < 3 ? 40 : 5);
       if (i > 2 && number(el) === before) return;
     }
@@ -293,14 +279,9 @@ const dates = (() => {
   // Enters one part of a date, trying each way that a page may expect. Returns whether it stayed.
   async function writePart(el, part, wanted) {
     if (el.tagName === "SELECT") {
-      const option = [...el.options].find((o) => o.value && !o.disabled && (digits(clean(o.textContent)) ?? MONTHS.get(plain(o.textContent))) === wanted);
-      if (!option) return false;
-      focus(el, true);
-      option.selected = true;
-      fire(el, "input");
-      fire(el, "change");
-      focus(el, false);
-      return true;
+      const option = choices(el.options).find((o) => numberIn(o.textContent) === wanted);
+      if (option) select(el, [option]);
+      return !!option;
     }
     const text = String(wanted).padStart(part === "year" ? 4 : 2, "0");
     const set = () => el.tagName === "INPUT" ? setValue(el, text) : typeNumber(el, String(wanted));
@@ -337,14 +318,14 @@ const dates = (() => {
     const right = () => readText(el.value, mask) === iso;
     focus(el, true);
     setValue(el, text);
-    key(el, "keyup", text.at(-1), "", 0); // some only read the box after a key
+    fireKey(el, "keyup", text.at(-1), "", 0); // some only read the box after a key
     await wait(60);
     if (!right()) {
       setValue(el, "");
       for (const ch of text) { type(el, ch); await wait(15); }
     }
     const popup = calendarFor(el);
-    if (popup && !el.closest("[role=dialog], dialog")) named(el, "Escape", 27);
+    if (popup && !el.closest("[role=dialog], dialog")) pressKey(el, "Escape", 27);
     focus(el, false);
     await wait(80);
     if (popup && calendarFor(el)) fire(document.body, "mousedown", MouseEvent); // others close after a click next to them
@@ -364,11 +345,10 @@ const dates = (() => {
 
   // The calendar that is open now: { root, months: whether it only has months }.
   function calendarFor(el, old = []) {
-    const linked = el.getAttribute("aria-controls") && document.getElementById(el.getAttribute("aria-controls"));
-    const boxes = [linked, ...document.querySelectorAll(CALENDARS)]
-      .filter((b) => b && visible(b) && !b.contains(el) && !old.includes(b));
+    const boxes = [...elementsOf(el.getAttribute("aria-controls")), ...document.querySelectorAll(CALENDARS)]
+      .filter((b) => visible(b) && !b.contains(el) && !old.includes(b));
     for (const months of [false, true]) {
-      const root = boxes.filter((b) => { const cells = cellsIn(b); return months ? cells.filter(isMonth).length === 12 : cells.filter(isDay).length >= 28; })
+      const root = boxes.filter((b) => months ? cellsIn(b).filter(isMonth).length === 12 : cellsIn(b).filter(isDay).length >= 28)
         .sort((a, b) => a.contains(b) ? 1 : b.contains(a) ? -1 : 0)[0];
       if (!root) continue;
       let box = root; // with the month and the year above it
@@ -382,7 +362,8 @@ const dates = (() => {
   function where(root, months) {
     const boxes = [...root.querySelectorAll("select, input")].filter(visible);
     const monthBox = boxes.find((b) => b.tagName === "SELECT" && [...b.options].filter((o) => MONTHS.has(plain(o.textContent))).length > 1);
-    const yearBox = boxes.find((b) => digits(b.tagName === "SELECT" ? b.selectedOptions[0]?.textContent : b.value) > 1899);
+    const chosen = (b) => b.tagName === "SELECT" ? b.selectedOptions[0]?.textContent : b.value;
+    const yearBox = boxes.find((b) => digits(chosen(b)) > 1899);
     const cells = new Set(cellsIn(root).filter((c) => isDay(c) || months && isMonth(c)));
     const text = [];
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -391,8 +372,8 @@ const dates = (() => {
       if (!cells.has(holder) && !holder.closest("select, option, [role=gridcell], td") && (visible(holder) || holder.closest("[aria-live]"))) text.push(node.textContent);
     }
     const found = wordsOf(text.join(" "));
-    const year = yearBox ? digits(yearBox.tagName === "SELECT" ? yearBox.selectedOptions[0].textContent : yearBox.value) : Number(found.find((w) => /^(19|20|21)\d\d$/.test(w))) || null;
-    const month = monthBox ? MONTHS.get(plain(monthBox.selectedOptions[0]?.textContent)) : found.map((w) => MONTHS.get(w)).find(Boolean) || null;
+    const year = yearBox ? digits(chosen(yearBox)) : Number(found.find((w) => /^(19|20|21)\d\d$/.test(w))) || null;
+    const month = monthBox ? MONTHS.get(plain(chosen(monthBox))) : found.map((w) => MONTHS.get(w)).find(Boolean) || null;
     return year && (month || months) ? { year, month: month || 1, monthBox, yearBox } : null;
   }
 
@@ -409,10 +390,17 @@ const dates = (() => {
   function arrowIn(root, forward, year) {
     const word = forward ? /next|forward|right|[›»→]|^>+$/i : /prev|back|left|[‹«←]|^<+$/i;
     const found = [...root.querySelectorAll("button, a, [role=button], th, span, div, i, svg")].filter((b) => visible(b) && !isDay(b) && clean(b.textContent).length < 25 &&
-      word.test([b.getAttribute("aria-label"), b.getAttribute("title"), classOf(b), b.dataset?.action, clean(b.textContent)].join(" ")) && !/disabled/i.test(classOf(b)) && !b.disabled);
-    const ofYear = (b) => /year|super|double|[«»]|<<|>>/i.test([b.getAttribute("aria-label"), b.getAttribute("title"), classOf(b), clean(b.textContent)].join(" "));
+      word.test(describe(b, b.dataset?.action, clean(b.textContent))) && !/disabled/i.test(classOf(b)) && !b.disabled);
+    const ofYear = (b) => /year|super|double|[«»]|<<|>>/i.test(describe(b, clean(b.textContent)));
     const right = found.filter((b) => ofYear(b) === year);
     return right.find((b) => b.matches("button, a, th, [role=button]")) || right[0] || null;
+  }
+
+  // Sets the year or the month in a box of the calendar.
+  function setBox(box, wanted) {
+    if (box.tagName !== "SELECT") { setValue(box, String(wanted)); return pressKey(box, "Enter", 13); }
+    const option = [...box.options].find((o) => numberIn(o.textContent) === wanted);
+    if (option) { option.selected = true; fire(box, "change"); }
   }
 
   // Chooses a date by clicking in the calendar. opener: the button that opens it.
@@ -438,22 +426,21 @@ const dates = (() => {
       const years = target.year - now.year;
       const distance = open.months ? years * 12 : years * 12 + target.month - now.month;
       if (!distance) break;
-      const seen = JSON.stringify([now.year, now.month]);
-      const setBox = (box, wanted) => {
-        if (box.tagName !== "SELECT") { setValue(box, String(wanted)); return named(box, "Enter", 13); }
-        const option = [...box.options].find((o) => (digits(o.textContent) ?? MONTHS.get(plain(o.textContent))) === wanted);
-        if (option) { option.selected = true; fire(box, "change"); }
-      };
       if (years && now.yearBox) setBox(now.yearBox, target.year);
       else if (!years && now.monthBox) setBox(now.monthBox, target.month);
       else {
-        const button = (Math.abs(distance) >= 12 || open.months) && arrow(open.root, distance > 0, true, start) || (open.months || Math.abs(distance) > 240 ? null : arrow(open.root, distance > 0, false, start)) ||
-          open.months && arrow(open.root, distance > 0, false, start);
+        const turn = (byYear) => arrow(open.root, distance > 0, byYear, start);
+        const far = Math.abs(distance);
+        const button = (open.months || far >= 12) && turn(true) || (open.months || far <= 240) && turn(false);
         if (!button) return false;
         press(button);
       }
-      const moved = await until(() => { const c = calendarFor(start, old); const w = c && where(c.root, c.months); return w && JSON.stringify([w.year, w.month]) !== seen; }, 1000);
-      if (!moved) return false;
+      const moved = () => {
+        const shows = calendarFor(start, old);
+        const then = shows && where(shows.root, shows.months);
+        return then && (then.year !== now.year || then.month !== now.month);
+      };
+      if (!await until(moved, 1000)) return false;
     }
     if (!open.months && !target.day) return false;
     const other = (c) => { // a day of the month before or after

@@ -4,6 +4,34 @@
  */
 
 export interface paths {
+    "/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who
+         * @description Who is logged in.
+         */
+        get: operations["who_session_get"];
+        put?: never;
+        /**
+         * Log In
+         * @description Take over a login that Supabase just gave the portal.
+         */
+        post: operations["log_in_session_post"];
+        /**
+         * Log Out
+         * @description End this login, for the portal and the extension.
+         */
+        delete: operations["log_out_session_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications": {
         parameters: {
             query?: never;
@@ -1019,6 +1047,16 @@ export interface components {
             pages: boolean;
         };
         /**
+         * Person
+         * @description What the portal and the extension may know about the login. Never a token.
+         */
+        Person: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+        };
+        /**
          * Profile
          * @description What is known about the user. It comes with each request and is not kept.
          */
@@ -1121,6 +1159,16 @@ export interface components {
             };
             /** Sections */
             sections: components["schemas"]["Section"][];
+        };
+        /**
+         * Session
+         * @description What Supabase gives the portal after a login.
+         */
+        Session: {
+            /** Access Token */
+            access_token: string;
+            /** Refresh Token */
+            refresh_token: string;
         };
         /**
          * Statement
@@ -1243,6 +1291,77 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    who_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+        };
+    };
+    log_in_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Session"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_out_session_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_applications_applications_get: {
         parameters: {
             query?: never;

@@ -3,8 +3,8 @@
 import { changeFacts, classifyFacts, mergeFacts, parseFacts } from '@shared/facts.js'
 import { disk, download, pack, profile, recall, remember, setUp, switchUser, toText } from '@shared/files.js'
 import { loadFolder, parseResume, readAgain, readResumeFile, replaceResume, save } from '@shared/resume.js'
-import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
+import { create } from 'zustand'
 import { askServer } from '@/lib/api'
 import { exportKnowledge, forgetAll, hasKnowledge, importKnowledge, look, open as openKnowledge, recallTab, unsavedKnowledge } from '@/lib/knowledge'
 import { KEPT, keyOf, session } from '@/lib/session'
@@ -35,24 +35,14 @@ type State = {
   version: number
 }
 
-let state: State = { phase: 'loading', folder: null, resume: null, file: null, facts: [], notes: [], busy: null, version: 0 }
-const listeners = new Set<() => void>()
+export const useProfile = create<State>()(() => ({ phase: 'loading', folder: null, resume: null, file: null, facts: [], notes: [], busy: null, version: 0 }))
+const now = useProfile.getState
 
 // Tells the page what the shared code changed.
 function show(change: Partial<State> = {}) {
-  const version = toText(profile.resume) === toText(state.resume) ? state.version : state.version + 1
-  state = { ...state, version, folder: disk.folder?.name ?? null, resume: profile.resume, file: profile.file?.name ?? null, facts: profile.facts, ...change }
-  listeners.forEach((tell) => tell())
+  const version = now().version + Number(toText(profile.resume) !== toText(now().resume))
+  useProfile.setState({ version, folder: disk.folder?.name ?? null, resume: profile.resume, file: profile.file?.name ?? null, facts: profile.facts, ...change })
 }
-
-export const useProfile = () =>
-  useSyncExternalStore(
-    (tell) => {
-      listeners.add(tell)
-      return () => void listeners.delete(tell)
-    },
-    () => state,
-  )
 
 setUp({
   session,
@@ -117,7 +107,7 @@ async function load(user: string) {
     if (known) phase = 'locked'
     await changeFacts((facts: Fact[]) => facts)
   } catch (error) {
-    if (state.phase === 'locked') phase = 'locked'
+    if (now().phase === 'locked') phase = 'locked'
     toast.error((error as Error).message)
   } finally {
     show({ phase })
@@ -144,7 +134,7 @@ export async function forget(folderToo = false) {
 
 /** Reads the folder again, as the extension may have changed it. With keepResume, only the facts. */
 export async function refresh(keepResume: boolean) {
-  if (!disk.folder || state.phase !== 'ready' || state.busy) return
+  if (!disk.folder || now().phase !== 'ready' || now().busy) return
   await (keepResume ? changeFacts((facts: Fact[]) => facts) : readAgain())
   await look()
   show()
@@ -216,7 +206,7 @@ export async function chooseResume(file: File) {
 /** Saves the corrected resume. Returns false if the user stopped it. */
 export async function saveResume(next: Resume): Promise<boolean> {
   const saved = await replaceResume(next)
-  if (saved) state = { ...state, resume: next } // so that the editor stays as it is
+  if (saved) useProfile.setState({ resume: next }) // so that the editor stays as it is
   show()
   return saved
 }

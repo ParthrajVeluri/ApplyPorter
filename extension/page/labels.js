@@ -5,6 +5,8 @@
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const clean = (text) => (text || "").replace(/\s+/g, " ").trim();
 const label = (text) => clean(text).replace(/[\s*✱]+$/, "");
+const textsOf = (elements) => [...elements].map((el) => clean(el.textContent));
+const choices = (options) => [...options].filter((o) => o.value && !o.disabled); // without "Select one"
 
 // Calls check() until it returns something, for at most ms milliseconds. Returns its last result.
 async function until(check, ms) {
@@ -37,8 +39,9 @@ function textOnly(el) {
   return clean(copy.textContent);
 }
 
-const byIds = (list, own) => clean((list || "").split(/\s+/)
-  .map((id) => id && id !== own && document.getElementById(id)?.textContent).filter(Boolean).join(" "));
+// The elements with these ids, which are separated by spaces.
+const elementsOf = (ids) => (ids || "").split(/\s+/).map((id) => id && document.getElementById(id)).filter(Boolean);
+const byIds = (ids, own) => clean(elementsOf(ids).filter((el) => el.id !== own).map((el) => el.textContent).join(" "));
 
 const ownLabel = (el) => clean([...(el.labels || [])].map(textOnly).join(" ")) ||
   byIds(el.getAttribute("aria-labelledby"), el.id) || clean(el.getAttribute("aria-label"));

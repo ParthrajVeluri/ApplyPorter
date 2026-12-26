@@ -14,7 +14,7 @@ from backend.ai.costs import asking, left_out, LimitReached
 from backend.ai.prompts import DRAFT_PROMPT
 from backend.ai.replies import Drafts
 from backend.drafting.draft_warnings import draft_warnings, known_word, names_in
-from backend.filling.form import Answer, Sentence
+from backend.filling.form import Answer, blank, Sentence
 from backend.language.english import check_english
 from backend.language.labels import WORDS
 from backend.language.text import mentions, phrase, words
@@ -78,7 +78,7 @@ def draft_answers(fields, profile, posting):
         return ask_drafts(fields, profile, posting)
     except LimitReached:
         if len(fields) == 1:
-            return [Answer(id=fields[0].id, status="blank", reason=left_out(), may_draft=True)]
+            return [blank(fields[0], left_out(), may_draft=True)]
     # The ones that are not required are left out first.
     order = sorted(fields, key=lambda f: not f.required)
     half = (len(order) + 1) // 2
@@ -97,7 +97,7 @@ def ask_drafts(fields, profile, posting):
         reply = model.chat(DRAFT_PROMPT, text, Drafts, 40 + sum(map(draft_size, fields)), shared=shared(lines))
     drafts = {d.id.strip(): d.text for d in reply.drafts}
     return [check_draft(f, drafts[str(i)], reply.names, lines, posting) if str(i) in drafts else
-            Answer(id=f.id, status="blank", reason="No draft was written yet", may_draft=True)
+            blank(f, "No draft was written yet", may_draft=True)
             for i, f in enumerate(fields, 1)]
 
 
@@ -148,8 +148,7 @@ def check_draft(field, draft, names, lines, posting):
     """The whole draft, with a warning for each sentence that may be made up."""
     found = sentences_of(draft or "")
     if not found:
-        return Answer(id=field.id, status="blank", reason="Your profile has nothing to base a draft on; "
-                      "an extra fact about this would help")
+        return blank(field, "Your profile has nothing to base a draft on; an extra fact about this would help")
     text = "".join(part for part, _ in found)
     short = ""
     if field.max_length and len(text) > field.max_length:  # the page would cut it in the middle
@@ -159,7 +158,7 @@ def check_draft(field, draft, names, lines, posting):
         text = "".join(part for part, _ in found)
         short = f"Shortened to the {field.max_length} characters that fit"
     if field.max_length and len(text) > field.max_length:
-        return Answer(id=field.id, status="blank", reason=f"The draft was longer than {field.max_length} characters")
+        return blank(field, f"The draft was longer than {field.max_length} characters")
     warnings = draft_warnings(field, found, names, lines, posting)
     keys = [cited(lines, references or []) for _, references in found]
     return Answer(id=field.id, status="draft", values=[text], category="opinion",

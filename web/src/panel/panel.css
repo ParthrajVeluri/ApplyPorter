@@ -1,0 +1,9 @@
+/* The look of the panel: that of the portal, with links in color and a smaller text. */
+@import "../index.css";
+
+@theme inline { --color-warn: light-dark(#b4460f, #ff9d66); }
+
+body { min-width: 280px; padding: 0 16px 24px; font: inherit; font-size: 14px; line-height: 1.5; } /* Chrome sets a font for extensions */
+.bar { height: 4px; overflow: hidden; background: var(--border); border-radius: 9px; }
+.bar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--link); border-radius: 9px; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }

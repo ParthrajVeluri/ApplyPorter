@@ -1,36 +1,64 @@
-// The login, which Supabase handles. It keeps the session in this browser and renews it.
-import { AuthClient, type Session } from '@supabase/auth-js'
-import { useSyncExternalStore } from 'react'
+// The login. Supabase checks the password, and our server then keeps the login in cookies that no script can
+// read. The extension uses the same ones, so this is the login for both.
+import { AuthClient } from '@supabase/auth-js'
+import { useQuery } from '@tanstack/react-query'
+import { api, queries, SESSION } from './api'
+import type { components } from './api-types'
+import { attempt } from './attempt'
 
+type Person = components['schemas']['Person']
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = import.meta.env
+const STORAGE_KEY = 'applyporter-login'
+localStorage.removeItem(STORAGE_KEY) // from when the portal kept the login itself
 
+// It keeps a login only until our server has it, or while a new password is chosen.
 export const auth = new AuthClient({
   url: `${SUPABASE_URL}/auth/v1`,
   headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
-  storageKey: 'applyporter-login',
+  storage: sessionStorage,
+  storageKey: STORAGE_KEY,
   flowType: 'pkce',
-  autoRefreshToken: true,
+  autoRefreshToken: false, // only our server does that, as each renewal ends the tokens before it
   persistSession: true,
   detectSessionInUrl: true,
 })
-
-// undefined until the browser's storage was read, null if nobody is logged in.
-let session: Session | null | undefined
-const listeners = new Set<() => void>()
-auth.onAuthStateChange((_, now) => {
-  session = now
-  listeners.forEach((tell) => tell())
+auth.onAuthStateChange(async (event, session) => {
+  if (event === 'SIGNED_IN' && session && location.pathname !== '/password') await attempt(() => handOver(session))
 })
 
-/** Who is logged in. The page updates by itself, also after a logout in another tab. */
+/** Gives a new login to our server. */
+export async function handOver({ access_token, refresh_token }: components['schemas']['Session']) {
+  sessionStorage.removeItem(STORAGE_KEY)
+  note((await api.POST('/session', { body: { access_token, refresh_token } })).data!)
+}
+
+/** Logs out of the portal and the extension. */
+export async function logOut() {
+  await api.DELETE('/session')
+  note(null)
+}
+
+// Notes who is logged in. Nobody may see what was loaded for someone else.
+function note(now: Person | null) {
+  const before = queries.getQueryData<Person | null>(SESSION)
+  if (before && before.id !== now?.id) queries.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== SESSION[0] })
+  queries.setQueryData(SESSION, now)
+  return now
+}
+
+/** Who is logged in: undefined until the server answered, null for nobody. Asked again when the user comes
+ * back to the page, as they may have logged out in the extension or in another tab. */
 export const useSession = () =>
-  useSyncExternalStore(
-    (tell) => {
-      listeners.add(tell)
-      return () => void listeners.delete(tell)
+  useQuery({
+    queryKey: SESSION,
+    queryFn: async () => {
+      const reply = await fetch('/api/session')
+      if (!reply.ok && reply.status !== 401) throw new Error('The server cannot be reached.')
+      return note(reply.ok ? await reply.json() : null)
     },
-    () => session,
-  )
+    staleTime: 0,
+    throwOnError: (_, query) => query.state.data === undefined,
+  }).data
 
 /** Whether Google login is switched on in Supabase. */
 export async function googleIsOn(): Promise<boolean> {

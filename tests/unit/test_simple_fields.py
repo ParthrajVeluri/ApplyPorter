@@ -6,7 +6,6 @@ from conftest import ROOT
 from fastapi.testclient import TestClient
 
 import server
-from backend.ai import model
 from backend.drafting.draft_warnings import draft_warnings, numbers_in
 from backend.drafting.drafts import sentences_of
 from backend.filling.form import Field, Profile

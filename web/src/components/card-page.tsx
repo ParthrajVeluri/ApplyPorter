@@ -1,7 +1,10 @@
-// The frame of the pages for logging in: one narrow column, and a field with its label and error.
-import type { ComponentProps, ReactNode } from 'react'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+// The pages for logging in: one narrow column, and a form that says below a field what is wrong with it.
+import { zodResolver } from '@hookform/resolvers/zod'
+import type { ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { TextField } from '@/components/text-field'
+import { Button } from '@/components/ui/button'
 
 export function CardPage({ title, text, children }: { title: string; text?: ReactNode; children?: ReactNode }) {
   return (
@@ -16,12 +19,31 @@ export function CardPage({ title, text, children }: { title: string; text?: Reac
   )
 }
 
-export function TextField({ label, error, id, ...props }: ComponentProps<'input'> & { label: ReactNode; error?: string; id: string }) {
+export const EMAIL = z.email('Enter your email address.')
+export const NEW_PASSWORD = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.')
+
+type Entered = { email: string; password: string }
+
+/** Asks for what `checks` names: an email address, a password or both. `onSave` returns what went wrong, if anything. */
+export function EntryForm({ checks, password, username, button, onSave }: {
+  checks: { email?: z.ZodType<string, string>; password?: z.ZodType<string, string> }
+  password?: { label: string; autoComplete: string }; username?: string; button: string
+  onSave: (entered: Entered) => Promise<string | void>
+}) {
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Entered>({
+    resolver: zodResolver(z.object({ email: checks.email ?? z.string(), password: checks.password ?? z.string() })),
+    defaultValues: { email: '', password: '' },
+  })
+  const submit = handleSubmit(async (entered) => {
+    const problem = await onSave(entered)
+    if (problem) setError(checks.password ? 'password' : 'email', { message: problem })
+  })
   return (
-    <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} className="h-10" aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} {...props} />
-      <FieldError id={`${id}-error`}>{error}</FieldError>
-    </Field>
+    <form onSubmit={submit} noValidate className="space-y-4">
+      {username && <input type="email" autoComplete="username" value={username} readOnly hidden />}
+      {checks.email && <TextField id="email" type="email" label="Email" autoComplete="email" error={errors.email?.message} {...register('email')} />}
+      {password && <TextField id="password" type="password" error={errors.password?.message} {...password} {...register('password')} />}
+      <Button type="submit" className="h-10 w-full" disabled={isSubmitting}>{button}</Button>
+    </form>
   )
 }

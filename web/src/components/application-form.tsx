@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { TextField } from '@/components/card-page'
+import { TextField } from '@/components/text-field'
 import type { Application } from '@/lib/api'
 import { today } from '@/lib/dates'
 

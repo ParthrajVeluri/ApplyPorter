@@ -33,7 +33,7 @@ a real AI model; any attempt fails the test.
 
 | File | What it tests |
 |---|---|
-| `test_extension.py` | The real extension in Chromium: filling, facts, files |
+| `test_extension.py` | Filling, facts and files. [extension.py](../tests/extension.py) opens Chromium with the extension, and builds its panel first |
 | `test_pages.py` | The same with several steps, blocks and dates |
 
 **`tests/portal/`: logins and the portal, with the real Supabase on this computer.** Skipped if it does not run.
@@ -41,9 +41,9 @@ They create accounts at `example.com` and send emails only to the test inbox.
 
 | File | What it tests |
 |---|---|
-| `test_accounts.py` | Logins, false logins, and that users cannot reach each other's applications |
+| `test_accounts.py` | Logins, their cookies and renewal, false logins, and that users cannot reach each other's applications |
 | `test_portal.py` | The portal in a browser |
-| `test_panel.py` | Login and "I submitted this" in the extension |
+| `test_panel.py` | The login that the extension shares with the portal, and "I submitted this" |
 | `test_profile.py` | The profile page, and two windows that change the same folder |
 | `test_tailor.py` | Tailored resumes, from the job page to the form, the knowledge base, and the finished files |
 

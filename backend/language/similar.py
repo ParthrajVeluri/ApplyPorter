@@ -220,15 +220,14 @@ def maybe_private(text):
 
 def set_up():
     """Get the model files, check that they arrived intact, and save the numbers of the examples."""
-    import urllib.request
+    import httpx
     FILES.mkdir(exist_ok=True)
     for name, checksum in CHECKSUMS.items():
         path = FILES / Path(name).name
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == checksum:
             continue
         print(f"Getting {path.name}…")
-        with urllib.request.urlopen(SOURCE + name, timeout=300) as response:
-            data = response.read()
+        data = httpx.get(SOURCE + name, timeout=300, follow_redirects=True).raise_for_status().content
         if hashlib.sha256(data).hexdigest() != checksum:
             raise SystemExit(f"error: {path.name} did not arrive intact")
         path.write_bytes(data)

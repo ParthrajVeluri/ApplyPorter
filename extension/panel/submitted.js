@@ -1,14 +1,13 @@
 // Adds the job to the user's list of applications, after a click on "I submitted this". ApplyPorter
 // cannot know whether the user really submitted, so nothing is added without that click.
-import { hasAccount, linkToPortal } from "./account.js";
-import { $, element, say } from "./dom.js";
+import { hasAccount } from "./account.js";
 import { page } from "./page.js";
 import { savedJob } from "./job.js";
 import { server } from "./server.js";
+import { say, show, state } from "./state.js";
 
-const FIELDS = ["company", "title", "link", "applied_on"];
 let known = {}; // what the pages of this application said about the job
-let insist = false; // the user wants to add a job that is in the list already
+let done = ""; // what was added last
 
 // Today where the user is, as 2027-02-01.
 const today = () => new Date().toLocaleDateString("sv");
@@ -20,42 +19,22 @@ export async function noteJob() {
   const now = { ...(await savedJob())?.about, ...await page(0, "job") };
   const same = known.link && new URL(known.link).origin === new URL(link).origin;
   known = same ? { ...now, ...known } : { link, ...now }; // the first of several pages is the best link
-  if (!same) $("submitted-done").replaceChildren();
+  if (!same) done = "";
 }
 
 // Shows the button, once there is something to submit.
-export function offerToAdd() {
-  $("submitted").hidden = !hasAccount();
-  $("submitted-start").hidden = false;
-  $("submitted-form").hidden = true;
-}
+export const offerToAdd = () => show({ submitted: hasAccount() ? { button: true, done } : null });
 
 // Shows what will be added, so that the user can correct it.
-export function checkJob() {
-  const values = { company: "", title: "", link: "", ...known, applied_on: today() };
-  for (const name of FIELDS) $(`job-${name}`).value = values[name];
-  insist = false;
-  $("submitted-same").replaceChildren();
-  $("submitted-start").hidden = true;
-  $("submitted-form").hidden = false;
-  $(values.company ? "submitted-add" : "job-company").focus();
-}
+export const checkJob = () => show({ submitted: { done, job: { company: "", title: "", link: "", ...known, applied_on: today() } } });
 
-// Adds the application to the list.
-export async function addJob() {
-  const job = Object.fromEntries(FIELDS.map((name) => [name, $(`job-${name}`).value.trim()]));
+// Adds the application to the list. job: { company, title, link, applied_on }
+export async function addJob(job) {
   const { same_link: same } = await server("/applications",
-    { ...job, link: job.link || null, source: "extension", again: insist }, { quiet: true });
-  if (same) {
-    insist = true;
-    $("submitted-same").replaceChildren(element("span", `This link is in your list already: ${same.title} at ${same.company}. `),
-      linkToPortal("Open it", same.id));
-    $("submitted-add").textContent = "Add it anyway";
-    return;
-  }
+    { ...job, link: job.link || null, source: "extension", again: !!state.submitted.same }, { quiet: true });
+  if (same) return show({ submitted: { ...state.submitted, same } }); // the next click adds it anyway
   known = {};
-  $("submitted-form").hidden = true;
-  $("submitted-add").textContent = "Add to my applications";
-  $("submitted-done").replaceChildren(element("span", `Added ${job.title} at ${job.company}.`));
+  done = `Added ${job.title} at ${job.company}.`;
+  show({ submitted: { done } });
   say("");
 }

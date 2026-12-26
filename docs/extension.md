@@ -1,6 +1,7 @@
 # Extension
 
-A Chrome extension (Manifest V3) without a build step: Chrome loads the files as they are.
+A Chrome extension (Manifest V3). Chrome loads the scripts as they are. Only the views of the side panel, which use
+React, are built first, with `npm --prefix web run extension`. The result, `extension/build/`, is not in git.
 
 | File | What it does |
 |---|---|
@@ -10,11 +11,12 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 
 ## The panel: `extension/panel/`
 
-`panel.html` has all elements, `panel.css` the look, and each script imports what it needs. Start with `main.js`.
+The scripts here do the work and keep what the panel shows in `state.js`. The views in `web/src/panel/` draw it,
+and say what each button does. Start with `main.js`.
 
 | Script | What it does |
 |---|---|
-| [main.js](../extension/panel/main.js) | Connects the buttons to what they do. Receives messages from the page |
+| [main.js](../extension/panel/main.js) | Starts the panel. Receives messages from the page |
 | [filling.js](../extension/panel/filling.js) | Fills in a page, step by step |
 | [answers.js](../extension/panel/answers.js) | Asks the server for answers |
 | [page.js](../extension/panel/page.js) | Adds the page scripts and calls their functions |
@@ -22,10 +24,9 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 | [drafts.js](../extension/panel/drafts.js) | Shows drafts with their warnings, and keeps reviewed ones |
 | [profile.js](../extension/panel/profile.js) | The resume and the folder, as the panel shows them |
 | [facts.js](../extension/panel/facts.js) | Connects `shared/facts.js` to the panel |
-| [fact-list.js](../extension/panel/fact-list.js) | The list of facts, the "Private" boxes, and tidying up |
 | [learning.js](../extension/panel/learning.js) | Saves what the user filled in, and asks when it is unclear |
 | [job.js](../extension/panel/job.js) | The job's name, and a description from another page |
-| [account.js](../extension/panel/account.js) | The login of the panel |
+| [account.js](../extension/panel/account.js) | Asks the server who is logged in, opens the portal to log in, and logs out |
 | [tailor.js](../extension/panel/tailor.js) | "Tailor resume": opens the portal with the job, and keeps the documents for this tab |
 | [submitted.js](../extension/panel/submitted.js) | "I submitted this": adds the job to the list of applications, only after that click |
 | [storage.js](../extension/panel/storage.js) | Connects `shared/files.js` to the panel |
@@ -34,11 +35,22 @@ A Chrome extension (Manifest V3) without a build step: Chrome loads the files as
 | [shared/resume.js](../extension/shared/resume.js) | Loads and saves the resume |
 | [costs.js](../extension/panel/costs.js) | Counts what a page has used. Shows costs in dev mode |
 | [server.js](../extension/panel/server.js) | Sends requests to the server |
-| [dom.js](../extension/panel/dom.js) | Small helpers for showing things |
+| [state.js](../extension/panel/state.js) | What the panel shows now. `show()` changes it, and the views follow |
 
-**The look.** Colours, corners and the font are set once, at the top of `panel.css`. `light-dark(a, b)` gives
-the colour for light and for dark. The font is [Geist](https://github.com/vercel/geist-font), in `panel/fonts/`
-with its licence. Nothing is loaded from the internet.
+| View | What it shows |
+|---|---|
+| [panel.tsx](../web/src/panel/panel.tsx) | The login or the three tabs, and messages |
+| [fill.tsx](../web/src/panel/fill.tsx) | The tab Fill, with [results.tsx](../web/src/panel/results.tsx) (what happened to each field), [learned.tsx](../web/src/panel/learned.tsx) (learned answers) and [submitted.tsx](../web/src/panel/submitted.tsx) ("I submitted this") |
+| [profile.tsx](../web/src/panel/profile.tsx) | The tab Profile, with [facts.tsx](../web/src/panel/facts.tsx): the list of facts, the "Private" boxes, and tidying up |
+| [settings.tsx](../web/src/panel/settings.tsx) | The tab Settings |
+| [parts.tsx](../web/src/panel/parts.tsx) | Buttons, cards and rows that the views share |
+
+The build leaves the scripts out of its result, so the views and the scripts use the same functions and the same
+state, and a change to a script needs no build.
+
+**The look.** The panel uses the components, colours and font of the portal ([index.css](../web/src/index.css)), with a few
+additions in `web/src/panel/panel.css`. The build puts the font, [Geist](https://github.com/vercel/geist-font), into
+`extension/build/` with its licence. Nothing is loaded from the internet.
 
 **Changing facts.** Always use `changeFacts()` in `facts.js`. It lets one window write at a time, also between the
 panel and the portal, reads the file again before changing it, checks what was written, and keeps a backup.
@@ -88,11 +100,10 @@ The server gives `2027-02-01`, `2027-02` or `2027`. `dates.js` finds out what th
 `findSections()` looks for "Add" buttons and the heading above each. The server says how many blocks each needs.
 Nothing is added to a section that has entries already. A block that needs saving is saved before the next one.
 
-**The login library** is in `extension/vendor/`, a copy of `@supabase/auth-js`. Update it with
-`npm --prefix web run extension`.
+**The login** is the one of the portal: see [how the login works](portal.md#how-the-login-works).
 
-**The id of the extension** is `gmoaihgocnjhjfkmnlhehogfiinihlla`. It comes from `key` in `manifest.json`, and
-Supabase needs it for the login with Google.
+**The id of the extension** is `gmoaihgocnjhjfkmnlhehogfiinihlla`. It comes from `key` in `manifest.json`. The portal and
+`extensions` in `applyporter.config` need it.
 
 ## Changing the server's address
 

@@ -4,13 +4,12 @@ import re
 
 import pytest
 from conftest import ROOT
+from extension import READ, USE_FOLDER, facts_of, open_panel, show_tab
 from playwright.sync_api import expect
-from test_extension import READ, USE_FOLDER, browser, facts_of, open_panel, show_tab  # noqa: F401  (browser is a fixture)
 
 from backend.ai import model
 from backend.ai.costs import LimitReached
 from backend.ai.replies import AnswersAndDrafts, Draft, Drafts
-from backend.filling import answers
 
 
 RESUME = {
@@ -39,7 +38,7 @@ PROJECT = [("I am most proud of how I trained 12 new employees.", "R"), ("I also
 
 
 @pytest.fixture
-def asked(monkeypatch, browser):  # noqa: F811
+def asked(monkeypatch, browser):
     """What the scripted model was asked. It answers like the real one."""
     calls = []
 
@@ -82,7 +81,7 @@ def fill(panel):
 
 
 @pytest.mark.parametrize("style", ["inline", "save", "dialog", "open", "flat"])
-def test_blocks_are_added_and_filled_in(browser, asked, tmp_path, style):  # noqa: F811
+def test_blocks_are_added_and_filled_in(browser, asked, tmp_path, style):
     page, panel = start(browser, tmp_path, f"blocks.html?style={style}")
     fill(panel)
     first, second = page.evaluate("result('jobs')")
@@ -102,7 +101,7 @@ def test_blocks_are_added_and_filled_in(browser, asked, tmp_path, style):  # noq
     expect(panel.locator("#blank li", has_text="Employment history 2: End date")).to_have_count(1)
 
 
-def test_entries_that_are_there_already_stay(browser, asked, tmp_path):  # noqa: F811
+def test_entries_that_are_there_already_stay(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "blocks.html?style=filled")
     fill(panel)
     assert [j["company"] for j in page.evaluate("result('jobs')")] == ["Filled in by the site"]
@@ -111,7 +110,7 @@ def test_entries_that_are_there_already_stay(browser, asked, tmp_path):  # noqa:
     assert not any("Position" in text for _, text, _ in asked)
 
 
-def test_a_block_that_cannot_be_saved_is_left_to_the_user(browser, asked, tmp_path):  # noqa: F811
+def test_a_block_that_cannot_be_saved_is_left_to_the_user(browser, asked, tmp_path):
     resume = json.loads(json.dumps(RESUME))
     resume["experience"][0]["company"] = None  # the page insists on it
     page, panel = start(browser, tmp_path, "blocks.html?style=save", resume=resume)
@@ -121,7 +120,7 @@ def test_a_block_that_cannot_be_saved_is_left_to_the_user(browser, asked, tmp_pa
     assert len(page.evaluate("entries.schools")) == 1
 
 
-def test_a_whole_workday_application(browser, asked, tmp_path):  # noqa: F811
+def test_a_whole_workday_application(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "workday.html")
     panel.set_input_files("#resume-file", {"name": "alex.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"})
     expect(panel.locator("#resume-state")).to_contain_text("alex.pdf")
@@ -220,7 +219,7 @@ def test_a_whole_workday_application(browser, asked, tmp_path):  # noqa: F811
     assert page.evaluate("[pressed.submit, untrusted.length, Object.keys(saved).length]") == [0, 0, 6]
 
 
-def test_doubtful_sentences_are_shown_and_can_be_settled(browser, asked, tmp_path):  # noqa: F811
+def test_doubtful_sentences_are_shown_and_can_be_settled(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "form.html")
     panel.evaluate(USE_FOLDER)
     fill(panel)
@@ -262,7 +261,7 @@ def test_doubtful_sentences_are_shown_and_can_be_settled(browser, asked, tmp_pat
     expect(item.locator("mark")).to_have_count(0)
 
 
-def test_reviewed_drafts_are_used_again(browser, asked, tmp_path):  # noqa: F811
+def test_reviewed_drafts_are_used_again(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "form.html")
     panel.evaluate(USE_FOLDER)
     question = "document.querySelector('label:has(#why)').firstChild.textContent = '{}'"
@@ -283,7 +282,7 @@ def test_reviewed_drafts_are_used_again(browser, asked, tmp_path):  # noqa: F811
     expect(panel.locator("#draft li[data-field]")).to_contain_text("earlier application")
 
 
-def test_a_draft_that_did_not_fit_can_be_asked_for(browser, asked, monkeypatch, tmp_path):  # noqa: F811
+def test_a_draft_that_did_not_fit_can_be_asked_for(browser, asked, monkeypatch, tmp_path):
     scripted = model.chat
 
     def chat(task, text, answer_type, *a, **k):
@@ -299,7 +298,7 @@ def test_a_draft_that_did_not_fit_can_be_asked_for(browser, asked, monkeypatch, 
     assert page.input_value("#why") == " ".join(s for s, _ in WHY)
 
 
-def test_the_mock_can_be_filled_in_by_hand(browser):  # noqa: F811
+def test_the_mock_can_be_filled_in_by_hand(browser):
     """With a mouse button that is held as long as a person does, on the fields that open a list."""
     page = browser.new_page()
     page.goto(browser.site.replace("form.html", "workday.html"))
@@ -330,7 +329,7 @@ def test_the_mock_can_be_filled_in_by_hand(browser):  # noqa: F811
     assert skills.input_value() == "Juggling"
 
 
-def test_voluntary_questions_are_declined_until_the_user_answers(browser, asked, tmp_path):  # noqa: F811
+def test_voluntary_questions_are_declined_until_the_user_answers(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "workday.html", facts=[])
     page.click("#apply")
 
@@ -379,7 +378,7 @@ def test_voluntary_questions_are_declined_until_the_user_answers(browser, asked,
     expect(panel.locator("#decline")).not_to_be_checked()
 
 
-def test_lists_that_open_slowly(browser, asked, tmp_path):  # noqa: F811
+def test_lists_that_open_slowly(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "workday.html?menu=1000", facts=[])
     page.click("#apply")
     page.evaluate("store(); go(4)")
@@ -390,7 +389,7 @@ def test_lists_that_open_slowly(browser, asked, tmp_path):  # noqa: F811
 
 
 @pytest.fixture
-def scan_page(browser):  # noqa: F811
+def scan_page(browser):
     """Opens a page of dev/pages/ with the scripts of the extension in it, without the panel."""
     def start(address):
         page = browser.new_page()
@@ -426,7 +425,7 @@ def test_every_kind_of_date(scan_page):
     assert fields["Date in label"]["kind"] == "date" and fields["Update comments"]["kind"] == "text"
 
 
-def test_workday_with_blocks_that_are_open_already(browser, asked, tmp_path):  # noqa: F811
+def test_workday_with_blocks_that_are_open_already(browser, asked, tmp_path):
     page, panel = start(browser, tmp_path, "workday.html?open=1")
     page.click("#apply")
     page.evaluate("store(); go(1)")

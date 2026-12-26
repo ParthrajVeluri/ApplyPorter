@@ -19,6 +19,7 @@ On your computer both run in Docker.
 | `main.tsx` | The pages, and who may see them. Start reading here |
 | `pages/` | One file for each page |
 | `components/` | The table, the board, the details and the forms |
+| `panel/` | The views of the extension's side panel, see [extension](extension.md) |
 | `components/ui/` | Made by [shadcn/ui](https://ui.shadcn.com). Add one with `npx shadcn@latest add <name>` |
 | `components/profile/` | The resume editor, the facts, tidying up, the reference files and the knowledge base |
 | `components/documents/` | The statements of a resume, the match with the job, the cover letter and the preview |
@@ -35,13 +36,22 @@ The portal asks our server at `/api`, which Vite passes on to port 8000. On a re
 
 ## How the login works
 
-1. Supabase checks the email address and password, or Google, and gives the browser a signed token for one hour.
-2. The portal and the extension send it with each request. Each has its own login.
-3. [login.py](../backend/accounts/login.py) checks the signature with Supabase's public key.
-4. [database.py](../backend/tracking/database.py) passes the token on, so the database checks it again and shows only
+There is one login, for the portal and the extension.
+
+1. The user logs in on the portal. Supabase checks the email address and password, or Google, and gives the portal two
+   tokens: a signed one for one hour, and one that gets the next.
+2. The portal hands both to our server and forgets them. The server puts them in cookies that no script can read, and
+   keeps nothing itself.
+3. The browser sends the cookies with each request, also with those of the extension. "Log in" in the extension only opens
+   the portal, and the extension asks `GET /session` who is logged in.
+4. [login.py](../backend/accounts/login.py) checks the signature with Supabase's public key. If the first token has run out,
+   it gets new ones and sends them along with the reply. Only the server does this.
+5. [database.py](../backend/tracking/database.py) passes the token on, so the database checks it again and shows only
    the rows of this user.
 
-A new account works only after its email address is confirmed. A new password ends all other logins.
+A new account works only after its email address is confirmed. A new password ends all other logins. Logging out in the
+portal or in the extension ends both. If the extension still has a profile that is not in a folder, it offers to export or
+remove it, and never shows it to another user.
 
 ## The profile page
 
@@ -94,12 +104,16 @@ applications** on your computer.
 2. Put the id and the secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 3. Set `enabled` to `true` under `google` in [config.jsonc](../supabase/config.jsonc), and restart Supabase.
 
-The button then appears in the portal and in the extension. If an email address has an account already, Supabase
+The button then appears in the portal. If an email address has an account already, Supabase
 connects the two, but only if the address was confirmed.
 
 ## Good to know
 
 - Emails sent in the first seconds after Supabase starts have its own text and a link that does not fit the portal. Ask
   for a new one.
-- The limits for logins in `config.jsonc` are high because of the tests. Set them lower on a real server.
+- The limits for logins in `config.jsonc` are high because of the tests. Set them lower on a real server. The one for
+  renewing logins (`token_refresh`, 150 if it is not set) counts for each address, and all renewals come from our server:
+  set it much higher than the others.
+- On a real server, the extension must ask the server at the portal's own host, as the cookies belong to that host. Set
+  `extensions` in `applyporter.config` too, so that no other extension can use the login.
 - Supabase's own address, which is public, can tell whether an email address has an account. The portal does not show it.

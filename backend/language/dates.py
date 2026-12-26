@@ -7,7 +7,7 @@ from functools import cache
 from babel import Locale
 
 from backend.language.labels import LABELS
-from backend.language.text import phrase, words
+from backend.language.text import is_one_of, phrase, words
 
 
 @cache
@@ -20,7 +20,7 @@ def months():
 
 def is_now(text):
     """Whether a date says that something goes on, such as "Present"."""
-    return any(phrase(word) == phrase(text) for word in LABELS["now"])
+    return is_one_of(text, LABELS["now"])
 
 
 def date_words(text, entry):
@@ -49,24 +49,19 @@ def read_date(text, entry=False):
     named = {months()[w] for w in parts if w in months()}
     numbers = [int(w) for w in parts if w.isdecimal() and len(w) <= 2]
     year = int(years[0])
-    if len(named) == 1 and len(numbers) <= 1:
-        return year, *named, numbers[0] if numbers and 1 <= numbers[0] <= 31 else None
-    if named or len(numbers) > 2:
-        return year, None, None
-    if len(numbers) == 1 and 1 <= numbers[0] <= 12:
-        return year, numbers[0], None
-    if len(numbers) == 2:
-        first, second = numbers
-        if parts[0] == years[0]:  # 2024-05-01
-            month, day = first, second
-        elif "." in text or first > 12:  # 01.05.2024
-            month, day = second, first
-        elif second > 12:
-            month, day = first, second
-        else:
-            return year, None, None  # 01/05/2024 can be January or May
-        return (year, month, day) if 1 <= month <= 12 and 1 <= day <= 31 else (year, None, None)
-    return year, None, None
+    match [*named], numbers:
+        case [month], []:
+            return year, month, None
+        case [month], [day]:
+            return year, month, day if 1 <= day <= 31 else None
+        case [], [month] if 1 <= month <= 12:
+            return year, month, None
+        case [], [first, second] if parts[0] == years[0] or first > 12 or second > 12 or "." in text:
+            day_first = parts[0] != years[0] and ("." in text or first > 12)  # 01.05.2024, but not 2024-05-01
+            month, day = (second, first) if day_first else (first, second)
+            if 1 <= month <= 12 and 1 <= day <= 31:
+                return year, month, day
+    return year, None, None  # also for 01/05/2024, which can be January or May
 
 
 def as_date(field, text, part=None):

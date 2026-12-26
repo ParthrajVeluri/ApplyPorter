@@ -14,6 +14,7 @@ import httpx
 import jwt
 import pytest
 from dotenv import dotenv_values
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV = dotenv_values(ROOT / ".env")
@@ -21,6 +22,7 @@ URL = ENV.get("SUPABASE_URL") or ""
 KEY = {"apikey": ENV.get("SUPABASE_PUBLISHABLE_KEY") or ""}
 MAIL = "http://127.0.0.1:54324/api/v1"
 PASSWORD = "a long test password"
+ACCESS, REFRESH = "applyporter-access", "applyporter-refresh"  # the cookies
 JOB = {"company": "Example Ltd", "title": "Bus driver", "applied_on": "2031-03-02", "link": "https://jobs.example.com/1?id=7"}
 
 
@@ -66,13 +68,13 @@ def new_user():
 
 
 class Client:
-    """The portal of one user: sends requests to our server with the user's token."""
+    """The portal of one user: sends requests to our server with the cookies of the login."""
 
     def __init__(self, port, token, origin=None):
         from backend.settings import settings
         origin = origin or settings()["server"]["portal"]  # another one while the portal fixture runs
         self.http = httpx.Client(base_url=f"http://localhost:{port}", timeout=30,
-                                 headers={"Origin": origin} | ({"Authorization": f"Bearer {token}"} if token else {}))
+                                 headers={"Origin": origin}, cookies={ACCESS: token} if token else {})
 
     def __call__(self, method, path, body=None):
         return self.http.request(method, path, json=body)
@@ -132,3 +134,45 @@ def portal(server_port):
     running.terminate()
     running.wait()
     shutil.rmtree(out)
+
+
+@pytest.fixture(scope="module")
+def chromium():
+    """One browser for all tests of one file."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def page(chromium, portal):
+    """A fresh visitor. Fails the test if the page has an error."""
+    context = chromium.new_context(viewport={"width": 1280, "height": 800}, base_url=portal, accept_downloads=True)
+    page = context.new_page()
+    problems = []
+    page.on("pageerror", lambda err: problems.append(str(err)))
+    yield page
+    context.close()
+    assert problems == []
+
+
+def log_in(page, email, password=PASSWORD):
+    page.goto("/login")
+    enter_login(page, email, password)
+
+
+def enter_login(page, email, password=PASSWORD):
+    """Fills in the login page, which is open already."""
+    page.get_by_label("Email").fill(email)
+    page.get_by_label("Password").fill(password)
+    page.get_by_role("button", name="Log in").click()
+
+
+@pytest.fixture
+def me(page):
+    """Someone who is logged in, with a new account."""
+    email, _ = new_user()
+    log_in(page, email)
+    expect(page.get_by_text("Nothing here yet")).to_be_visible()
+    return email

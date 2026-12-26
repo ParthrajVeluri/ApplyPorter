@@ -2,11 +2,10 @@
 // not used. Everything can be changed.
 import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { NoteForm } from '@/components/documents/note-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { attempt } from '@/lib/attempt'
-import { addNote } from '@/lib/knowledge'
 import { period, sectionsOf } from '@/lib/documents/layout'
 import type { Point, ResumeEntry, SkillGroup, Tailored } from '@/lib/documents/store'
 
@@ -111,19 +110,17 @@ function Statement({ point, label, about, onChange }: { point: Point; label: str
 
 /** Asks for what came of the work, if no file says it. A result is what makes a statement strong. */
 function Result({ about }: { about: string }) {
-  const [text, setText] = useState('')
   const [added, setAdded] = useState(false)
   if (added) return <p role="status">Added to your notes. Tailor again to use it.</p>
   return (
-    <details>
+    <details className="space-y-2">
       <summary className="cursor-pointer text-interviewing">No result yet. Do you know one?</summary>
-      <form className="mt-2 flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); void attempt(async () => { await addNote(`${about}: ${text.trim()}`); setAdded(true) }) }}>
-        <label className="min-w-0 flex-1 basis-72 space-y-1.5">
-          <span>What changed, by how much, or for how many people?</span>
-          <Input value={text} placeholder="Cut the time for a report from 3 hours to 20 minutes" onChange={(e) => setText(e.target.value)} />
-        </label>
-        <Button type="submit" variant="outline" disabled={!text.trim()}>Add to my notes</Button>
-      </form>
+      <NoteForm
+        about={about}
+        question="What changed, by how much, or for how many people?"
+        example="Cut the time for a report from 3 hours to 20 minutes"
+        onAdded={() => setAdded(true)}
+      />
     </details>
   )
 }
