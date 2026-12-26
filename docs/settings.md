@@ -55,11 +55,18 @@ The model is always `gpt-6-luna`. It is set in the code, not here.
 |---|---|---|---|
 | `hosts` | Names, with commas | `localhost, 127.0.0.1` | The addresses at which the server may be reached |
 | `extensions` | Extension ids, with commas | Empty | Which extensions may use the server. Empty means any. **Fill this in for prod.** The id is at `chrome://extensions` |
+| `portal` | An address | `http://localhost:5173` | Where the portal runs. Only it and the extension may use the server |
+| `login` | `yes`, `no` | `yes` | Whether filling in forms needs a login. `no` is only allowed in dev mode, to work without Supabase |
 
 ## `.env`
 
 | Name | Meaning |
 |---|---|
 | `OPENAI_API_KEY` | The key for OpenAI. Never put it in another file, a log or the extension |
+| `SUPABASE_URL` | The address of Supabase. Public |
+| `SUPABASE_PUBLISHABLE_KEY` | Its publishable key. Public. The secret key is not needed: never put it here |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For login with Google, see [portal.md](portal.md). The second one is secret |
+
+`.env.example` has all of them.
 
 `OLLAMA_URL` can be set in the environment if Ollama does not run at `http://localhost:11434`.

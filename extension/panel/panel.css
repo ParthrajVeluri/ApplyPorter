@@ -92,6 +92,12 @@ details:not(.card) > summary { width: fit-content; font-size: 13px; color: var(-
 details[open] > summary { margin-bottom: 6px; }
 #job-box { margin-top: 4px; }
 
+.logged-out nav, .logged-out main { display: none !important; }
+#login { gap: 14px; }
+form { display: grid; gap: 12px; }
+form label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; }
+form input { width: 100%; min-height: 38px; padding: 6px 10px; font: inherit; font-weight: 400; color: inherit; background: var(--back); border: 1px solid var(--field); border-radius: 9px; }
+
 /* ---------- While filling in, and the results ---------- */
 
 .bar { height: 4px; overflow: hidden; background: var(--line); border-radius: 9px; }

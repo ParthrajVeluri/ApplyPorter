@@ -1,17 +1,19 @@
 # Server addresses
 
 The extension sends JSON and gets JSON back. The exact shapes are in [server.py](../server.py) and
-[form.py](../backend/filling/form.py). The server keeps nothing between requests.
+[form.py](../backend/filling/form.py). The server keeps nothing between requests, except the list of applications
+in the database.
 
-**Who may ask.** Only a host from `hosts`, and for POST only a Chrome extension from `extensions` (see
-[settings](settings.md)). Others get error 403.
+**Who may ask.** Only a host from `hosts`, and, except for GET, only a Chrome extension from `extensions` or the
+`portal` (see [settings](settings.md)). Others get error 403. Every address except `/health` also needs a login: the
+header `Authorization: Bearer <token>`, with the token from Supabase. Without it, the reply is 401.
 
 **Errors.** A problem the user should know about gives status 422 and `{"error": "..."}`. A crash gives 500 with
 a general message.
 
 | Address | What goes in | What comes back | AI |
 |---|---|---|---|
-| `GET /health` | Nothing | `mode`, `provider`, `cached`, and how many `questions` and `drafts` fit in one request | No |
+| `GET /health` | Nothing | `mode`, `provider`, `cached`, `login` (where to log in, or nothing if no login is needed), and how many `questions` and `drafts` fit in one request | No |
 | `POST /resume` | `name`, `data` (the file as base64) | `resume`, `invented` (values not found in the file), `missing` (text not used) | Yes |
 | `POST /answers` | `profile`, `fields`, `posting`, `page`, `numbers` | `answers`, `page`, `numbers` | If needed |
 | `POST /draft` | The same | The same, with drafts | Yes |
@@ -20,6 +22,21 @@ a general message.
 | `POST /learn` | `facts`, `observations` (what the user filled in), `numbers` | `changes` to propose, `numbers` | No |
 | `POST /classify` | `topics` (fact id → topic, never the answer) | For each: `private`, `kind`, `maybe_private` | No |
 | `POST /tidy` | `facts` without their answers, `numbers` | `similar` pairs and `unused` ids, `numbers` | No |
+
+## The list of applications
+
+Used by the portal, and `POST` also by the extension. Nobody can reach the applications of someone else: the reply is
+then the same as for one that does not exist, 404. These never use AI.
+
+| Address | What goes in | What comes back |
+|---|---|---|
+| `GET /applications` | Nothing | All applications of the user, the latest first |
+| `POST /applications` | `company`, `title`, `link`, `applied_on`, `source`, `again` | `added`, or `same_link` if there is one with the same link. `again` adds it anyway |
+| `PATCH /applications/{number}` | What to change | The application |
+| `DELETE /applications/{number}` | Nothing | Nothing |
+| `GET /applications/{number}/history` | Nothing | When the status changed, and by whom |
+| `GET /applications.csv` | Nothing | A file for spreadsheets |
+| `DELETE /account` | Nothing | Nothing. The login and all applications are gone |
 
 ## Parts that need an explanation
 

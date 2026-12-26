@@ -14,6 +14,19 @@ function step() {
   return at < 0 || steps.length < 2 ? null : { now: at + 1, total: steps.length };
 }
 
+// The company and title of the job, if the page has them in the form that search engines read.
+function job() {
+  const found = [];
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { found.push(JSON.parse(script.textContent)); } catch { /* not every site writes it correctly */ }
+  }
+  const job = found.flat().flatMap((x) => x?.["@graph"] || x).find((x) => [x?.["@type"]].flat().includes("JobPosting"));
+  const clean = (text) => typeof text === "string" ? text.trim().slice(0, 200) : "";
+  const company = clean(job?.hiringOrganization?.name || job?.hiringOrganization);
+  const title = clean(job?.title);
+  return { ...(company && { company }), ...(title && { title }) };
+}
+
 // Pages that load slowly show their fields later.
 const ready = (form) => until(() => ![...document.querySelectorAll("[aria-busy=true]")].some(visible) &&
   (!form || controlsIn(document).length), 5000);
@@ -22,6 +35,7 @@ window.applyPorter = {
   watch,
   scan: (open, done) => withoutSubmitting(() => scan(open ?? true, done ?? [])),
   address: () => location.href,
+  job,
   fill: (id, values) => withoutSubmitting(() => { touched.delete(id); return enter(id, values); }),
   attach: (id, file) => withoutSubmitting(() => attach(id, file)),
   search: (id, text) => withoutSubmitting(() => search(id, text)),

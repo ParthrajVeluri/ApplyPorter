@@ -4,14 +4,22 @@
 
 | Data | Place |
 |---|---|
-| Resume, facts, reviewed drafts | A folder on the user's device. Without a folder: in the browser, until Chrome closes |
-| Which folder it is, and the name of the resume file | Chrome's database (IndexedDB) |
+| Resume, facts, reviewed drafts | A folder on the user's device. Without a folder: in the browser, until Chrome closes (extension) or the tab closes (portal) |
+| Which folder it is, and the name of the resume file | Chrome's database (IndexedDB). It is kept for each user id, also after a logout, and shown to that user only |
 | "Learn from my answers", "Prefer not to answer", the last known mode | Chrome's settings for the extension |
 | A job description that the user saved, and costs in dev mode | The browser, until Chrome closes |
-| On the server | Nothing. Uploaded resumes are deleted right after reading. Logs have addresses and places in the code only |
+| The login of the panel | Chrome's storage for the extension, until the user logs out |
+| The login of the portal | The browser's storage for the portal, until the user logs out |
+| Email address and password (as a hash) | Supabase |
+| Applications: company, job title, link, date, status, who added it, and when the status changed | Supabase |
+| On our own server | Nothing. Uploaded resumes are deleted right after reading. Logs have addresses and places in the code only |
 
-Later, logins and a list of applications (company, job, link, date, status) go into a Supabase database. Resumes,
-facts, answers and drafts never do.
+Resumes, facts, answers, drafts and job descriptions never go into the database. The database itself makes sure that
+users reach only their own applications. Deleting the account deletes everything in it.
+
+Logging out of the panel or the portal clears the profile from there. Files in the folder stay. A link to the folder, with nothing from it, is
+kept for the next login of the same user. Chrome may ask for permission before it opens again. Deleting the account in
+the portal removes the portal's link.
 
 ## What goes to OpenAI
 
@@ -38,6 +46,8 @@ Private facts do go to the ApplyPorter server, which uses them and forgets them.
 | `facts.backup.json` | The last good version of `facts.json` |
 | `facts.damaged-<time>.json` | A version that could not be read. It is set aside, never overwritten |
 | `facts.numbers.json` | Results of `similar.py` for the facts. Can be deleted |
+| `applyporter.json` | The name of the original resume, so that the extension and the portal use the same one |
+| `applyporter.lock` | Always empty. While one of them changes `facts.json`, it holds this file open and the other one waits |
 | `drafts.json` | Reviewed drafts that name no company or job |
 | `drafts.damaged-<time>.json` | Drafts that could not be read |
 

@@ -218,6 +218,13 @@ def test_resume_and_facts_are_separate_files(browser, resume, tmp_path):
     }""")
     expect(panel.locator(".value")).to_have_value("One month")
     expect(panel.locator("#resume-state")).to_contain_text("Resume.pdf")
+    # Choosing a file replaces the user's corrections, so it asks first.
+    asked = []
+    panel.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.dismiss()))
+    panel.set_input_files("#resume-file", ROOT / "Resume.pdf")
+    panel.wait_for_timeout(300)
+    assert len(asked) == 1 and "you corrected" in asked[0]
+    assert json.loads(panel.evaluate(READ, "resume.json")) == resume
 
 
 def test_slow_model_is_explained_and_can_be_stopped(browser, monkeypatch):

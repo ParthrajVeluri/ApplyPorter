@@ -10,7 +10,9 @@ import { sorted, usedFacts } from "./learning.js";
 import { openPage, page, scan } from "./page.js";
 import { clearResults, dropItem, show } from "./results.js";
 import { cancelRequest, server, serverInfo } from "./server.js";
+import { refresh } from "./profile.js";
 import { profile } from "./storage.js";
+import { noteJob, offerToAdd } from "./submitted.js";
 
 let stopped = false;
 let watched = []; // frames of the page where the user clicked Fill
@@ -59,12 +61,14 @@ async function fillForm() {
   usedFacts.clear();
   sorted.clear();
   progress("Looking at the form…");
+  await refresh().catch(() => {}); // without access to the folder, what the panel knows still works
 
   const frames = await openPage();
   await page(0, "ready", frames.length === 1); // a form in a frame loads by itself
   const step = (await Promise.all(frames.map((f) => page(f, "step").catch(() => null)))).find(Boolean);
   if (step) $("step").textContent = `Step ${step.now} of ${step.total}`;
   await startCounting(await page(0, "address"), step);
+  await noteJob();
   const most = await collectContext();
   const fields = await scan(frames);
   if (fields.length < 3) await offerAccess(() => $("fill").click());
@@ -84,6 +88,7 @@ async function fillForm() {
   progress(stopped ? "Stopped." : more
     ? `Done with step ${step.now} of ${step.total}. Review it, go to the next page yourself, and click “Fill this form” there.`
     : "Done. Review the form, then submit it yourself.");
+  offerToAdd();
   $("progress").scrollIntoView(); // the summary comes right after it
   await noteUse(work.usedIds).catch(() => {}); // the folder may be out of reach
 }

@@ -22,6 +22,7 @@ a real AI model; any attempt fails the test.
 | `test_facts.py` | Learning, private facts and voluntary questions |
 | `test_similar.py` | Sorting questions with the small language model |
 | `test_model.py` | OpenAI and Ollama calls, costs, limits, settings |
+| `test_login.py` | Who may use the server, without Supabase |
 | `test_modes.py` | Dev and prod mode, test pages and copies |
 | `test_docs.py` | That everything is documented and links work |
 
@@ -32,7 +33,17 @@ a real AI model; any attempt fails the test.
 | `test_extension.py` | The real extension in Chromium: filling, facts, files |
 | `test_pages.py` | The same with several steps, blocks and dates |
 
-`tests/conftest.py` has the shared parts: the test server, made-up facts, and the block on real AI calls.
+**`tests/portal/`: logins and the portal, with the real Supabase on this computer.** Skipped if it does not run.
+They create accounts at `example.com` and send emails only to the test inbox.
+
+| File | What it tests |
+|---|---|
+| `test_accounts.py` | Logins, false logins, and that users cannot reach each other's applications |
+| `test_portal.py` | The portal in a browser |
+| `test_panel.py` | Login and "I submitted this" in the extension |
+| `test_profile.py` | The profile page, and two windows that change the same folder |
+
+`tests/portal/conftest.py` has their shared parts. `tests/conftest.py` has the shared parts: the test server, made-up facts, and the block on real AI calls.
 
 Some tests need your own `Resume.pdf` and `resume.json` in the project folder, and are skipped without them. Make the
 second with `.venv/bin/python -m backend.profile.resume_reader Resume.pdf`. **Never write details from them into a test.**

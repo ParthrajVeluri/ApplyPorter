@@ -16,6 +16,14 @@ that is. `server.py` has only the web addresses and calls these files.
 | [checks.py](../backend/filling/checks.py) | Refuses proposals of the AI that the profile does not support | `check_answer()`, `fits()` |
 | [self_id.py](../backend/filling/self_id.py) | Voluntary questions, such as gender. The user's answer never goes to AI | `answer_self_id()`, `decline_option()` |
 
+**`accounts/` and `tracking/`: logins and the list of applications.** See [portal.md](portal.md).
+
+| File | What it does | Main functions |
+|---|---|---|
+| [login.py](../backend/accounts/login.py) | Checks the login that comes with a request | `signed_in()`, `may_use_ai()` |
+| [database.py](../backend/tracking/database.py) | Reaches the database with the rights of the user who asks | `database()`, `all_rows()` |
+| [applications.py](../backend/tracking/applications.py) | The addresses for the list of applications, and for deleting an account | `add_application()`, `change_application()` |
+
 **`drafting/`: drafts for open questions**
 
 | File | What it does | Main functions |

@@ -8,6 +8,11 @@ python-dotenv
 babel
 python-stdnum
 pycountry
+# Login and the list of applications
+postgrest
+httpx
+pyjwt[crypto]
+w3lib
 # To find similar questions. After installing, run: python -m backend.language.similar
 # Without it the app still works, but asks you more often.
 onnxruntime
