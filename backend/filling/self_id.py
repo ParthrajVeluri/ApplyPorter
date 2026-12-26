@@ -10,9 +10,9 @@ from backend.ai import model
 from backend.ai.prompts import SELF_ID_TASK
 from backend.ai.replies import SelfIdQuestions
 from backend.filling.checks import fits
-from backend.filling.form import Answer, CHOICES, DECLINED
+from backend.filling.form import CHOICES, DECLINED, fill
 from backend.language.labels import BROADER, DECLINE, LABELS, SELF_ID, WORDS
-from backend.language.text import mentions, phrase
+from backend.language.text import is_one_of, mentions, phrase
 from backend.profile.facts import exact_options, same_question
 
 # ---------- What a question asks, and what its options mean ----------
@@ -28,30 +28,33 @@ def self_id_kind(text):
     return None if not kinds else kinds[0] if len(kinds) == 1 else "other"
 
 
-def self_id_by_options(options):
-    """The same for a question such as "Please check one of the boxes below"."""
+def may_decline(options):
+    """Whether one of the options says "I don't want to answer"."""
+    return any(is_one_of(option, LABELS["options"]["decline"]) for option in options)
+
+
+def kind_of(label, options):
+    """The same for a question with its options, which tell if it is "Please check one of the boxes below"."""
+    if kind := self_id_kind(label):
+        return kind
     kinds = {kind for option in options if (kind := self_id_kind(option))}
-    return kinds.pop() if len(kinds) == 1 and any(
-        phrase(o) in map(phrase, LABELS["options"]["decline"]) for o in options) else None
+    return kinds.pop() if len(kinds) == 1 and may_decline(options) else None
 
 
 def option_label(question, kind, option):
     """What an option says, if its wording is a common one."""
-    known, text = LABELS["options"], phrase(option)
-    if text in map(phrase, known["decline"]):
+    if may_decline([option]):
         return DECLINE
-    if phrase(question) in map(phrase, LABELS["direct_questions"].get(kind, [])):
-        for label in ("yes", "no"):
-            if text in map(phrase, LABELS[label]):
-                return label
-    return next((label for label, texts in known.get(kind, {}).items() if text in map(phrase, texts)), None)
+    direct = is_one_of(question, LABELS["direct_questions"].get(kind, []))
+    known = [*([("yes", LABELS["yes"]), ("no", LABELS["no"])] if direct else []), *LABELS["options"].get(kind, {}).items()]
+    return next((label for label, texts in known if is_one_of(option, texts)), None)
 
 
 def known_labels(field):
     """(kind, {option: label}) if this needs no model, or None."""
     if found := _labelled.get((field.label, *field.options)):
         return found
-    kind = self_id_kind(field.label) or self_id_by_options(field.options)
+    kind = kind_of(field.label, field.options)
     if kind in (None, "other") or not field.options:
         return None
     labels = {option: option_label(field.label, kind, option) for option in field.options}
@@ -91,6 +94,12 @@ def label_options(fields):
 # ---------- Answers ----------
 
 
+def meaning(label, meanings):
+    """The options that mean this or, if there are none, something broader that is also true."""
+    exact, broader = ([text for text, said in meanings.items() if said == wanted] for wanted in (label, BROADER.get(label, "")))
+    return exact or broader
+
+
 def self_id_answer(field, kind, meanings, facts):
     """The options that match the user's own answer, and the fact it came from."""
     mine = [f for f in facts if f.private and f.kind == kind and f.value.strip()]
@@ -101,19 +110,11 @@ def self_id_answer(field, kind, meanings, facts):
         return [fact.value], fact
     if exact := exact_options(fact.answers(), field.options):
         return exact, fact
-    chosen = []
     labels = fact.labels or [option_label(fact.topic, kind, value) for value in fact.answers()]
-    for label in labels:
-        for wanted in (label, BROADER.get(label)):
-            options = [text for text, meaning in meanings.items() if wanted and meaning == wanted]
-            if options:
-                break
-        if len(options) != 1:
-            return [], None
-        chosen += options
-    if len(chosen) > 1 and field.kind != "choices":
+    found = [meaning(label, meanings) for label in labels]
+    if any(len(options) != 1 for options in found) or len(found) > 1 and field.kind != "choices":
         return [], None
-    return chosen, fact
+    return [option for [option] in found], fact
 
 
 def answer_self_id(fields, profile):
@@ -126,8 +127,7 @@ def answer_self_id(fields, profile):
         field = next(f for f in fields if f.id == field_id)
         values, fact = self_id_answer(field, kind, meanings, profile.facts)
         if values and (field.kind in CHOICES or fits(values[0], field)):
-            answers[field.id] = Answer(id=field.id, status="fill", values=values, fact=fact.id,
-                                       used=[fact.id] if fact.id else [], sources=[f"Extra fact: {fact.topic}: {fact.value}"])
+            answers[field.id] = fill(field, values, fact.source_text, fact, None)
     return answers
 
 
@@ -146,7 +146,7 @@ def has_own_answer(field, facts):
     """Whether the user saved an answer that may be about this self-identification question."""
     kinds = {f.kind or self_id_kind(f.topic) for f in facts if f.private and f.value.strip()} - {None}
     known = known_labels(field)
-    kind = known[0] if known else self_id_kind(field.label) or self_id_by_options(field.options)
+    kind = known[0] if known else kind_of(field.label, field.options)
     return kind in kinds or bool(kinds) and kind is None or same_question(field, facts) is not None
 
 
@@ -155,5 +155,5 @@ def decline_self_id(fields, profile):
     answer that did not fit, the field stays blank, because then the user did want to answer."""
     if not profile.decline:
         return {}
-    return {f.id: Answer(id=f.id, status="fill", values=[option], sources=[DECLINED], category="demographic")
-            for f in fields if (option := decline_option(f)) and not has_own_answer(f, profile.facts)}
+    return {f.id: fill(f, [option], DECLINED, category="demographic") for f in fields
+            if (option := decline_option(f)) and not has_own_answer(f, profile.facts)}

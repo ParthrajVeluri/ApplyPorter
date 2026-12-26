@@ -2,8 +2,9 @@
 import { FileTextIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { Ask } from '@/components/ask'
 import { Knowledge } from '@/components/profile/knowledge'
-import { Ask } from '@/components/profile/parts'
+import { FileButton } from '@/components/profile/parts'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { attempt } from '@/lib/attempt'
@@ -29,16 +30,7 @@ export function Reference() {
           {folder && ` You can also copy files into the folder “reference” inside “${folder}”.`}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <label className="cursor-pointer has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50">
-              <UploadIcon />Add files
-              <input type="file" multiple accept={KINDS} disabled={!!busy} className="sr-only" onChange={({ target }) => {
-                const chosen = Array.from(target.files ?? [])
-                target.value = '' // so that the same file can be chosen again
-                if (chosen.length) void attempt(() => addFiles(chosen))
-              }} />
-            </label>
-          </Button>
+          <FileButton multiple accept={KINDS} disabled={!!busy} onFiles={(files) => void attempt(() => addFiles(files))}><UploadIcon />Add files</FileButton>
           <Button disabled={!!busy || !(waiting || failed)} onClick={() => attempt(update)}><RefreshCwIcon />Update knowledge base</Button>
         </div>
         <p className="text-sm text-muted-foreground" role="status">

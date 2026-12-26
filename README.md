@@ -23,10 +23,10 @@ The commands are for Linux and WSL. It works in English only.
    ```sh
    .venv/bin/python -m backend.language.similar
    ```
-3. Get the portal's libraries, and start Supabase, which has the logins and the database. The first time takes a few
+3. Get the portal's libraries, build the side panel of the extension, and start Supabase, which has the logins and the database. The first time takes a few
    minutes.
    ```sh
-   npm --prefix web install
+   npm --prefix web run setup
    npm --prefix web run supabase
    ```
 4. Copy `.env.example` to `.env`, and fill in your OpenAI key and the `PUBLISHABLE_KEY` that the last command showed.
@@ -44,8 +44,8 @@ The commands are for Linux and WSL. It works in English only.
 ## Fill in your first form
 
 1. Open <http://localhost:8000/>. It lists test pages that send nothing anywhere. Choose `form.html`.
-2. Click the ApplyPorter icon in the toolbar and log in. Under **Profile**, choose your resume, and a folder in which
-   your profile is saved.
+2. Click the ApplyPorter icon in the toolbar and log in, which opens the portal. Back in the panel, under **Profile**,
+   choose your resume, and a folder in which your profile is saved.
 3. Under **Fill**, click **Fill this form**.
 4. Check the page. Drafts have a blue outline until you review them. An orange outline means that a sentence
    may be made up.
@@ -66,7 +66,7 @@ The commands are for Linux and WSL. It works in English only.
 | Start everything | `npm --prefix web run supabase`, `.venv/bin/python server.py`, `npm --prefix web run dev` |
 | Stop Supabase | `npm --prefix web run supabase:stop`. The data stays |
 | See the effect of a changed Python file or setting | Restart the server |
-| See the effect of a changed extension file | Click the reload arrow at `chrome://extensions`, then open the panel again |
+| See the effect of a changed extension file | After a change in `web/src/panel/`, or an update of the libraries, run `npm --prefix web run extension`. Click the reload arrow at `chrome://extensions`, then open the panel again |
 | Hide costs and technical details | `mode = prod` in [applyporter.config](applyporter.config), see [settings](docs/settings.md) |
 | Run all tests | `.venv/bin/python -m pytest` |
 | Something does not work | [Troubleshooting](docs/troubleshooting.md) |
@@ -77,10 +77,10 @@ The commands are for Linux and WSL. It works in English only.
 server.py             the web addresses of the server: start reading here
 applyporter.config    all settings, including dev or prod mode
 backend/              decides every answer, with one folder for each subject
-extension/panel/      the side panel: start with main.js
+extension/panel/      what the side panel does: start with main.js
 extension/page/       reads and fills in the job page
 extension/shared/     files, facts and resume: used by the panel and the portal
-web/                  the portal: start with src/main.tsx
+web/                  the portal: start with src/main.tsx. The views of the side panel are in src/panel/
 supabase/             the database, its access rules, and the settings of the login
 dev/                  test pages, and a tool that copies real pages
 tests/                the automated tests: unit/ is fast, browser/ uses the real extension

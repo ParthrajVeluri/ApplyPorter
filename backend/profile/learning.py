@@ -9,10 +9,10 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel
-from stdnum import iban
+from stdnum import iban, luhn
 
 from backend.filling.form import CHOICES, Fact
-from backend.filling.self_id import _labelled, option_label, self_id_by_options, self_id_kind
+from backend.filling.self_id import _labelled, kind_of, may_decline, option_label
 from backend.language import similar
 from backend.language.labels import LABELS, WORDS
 from backend.language.places import names_a_country
@@ -72,13 +72,10 @@ OWN_DETAILS = {"name": "Full name", "email": "Email", "tel": "Phone"}
 def looks_secret(values):
     """Whether an answer is a payment card or bank account number (they carry check digits)."""
     for value in values:
-        if iban.is_valid(value):
+        digits = "".join(str(int(c)) for c in value if c.isdecimal())
+        like_a_card = 13 <= len(digits) <= 19 and all(c.isdecimal() or c in " -" for c in value.strip())
+        if iban.is_valid(value) or like_a_card and luhn.is_valid(digits):
             return True
-        digits = [int(c) for c in value if c.isdecimal()]
-        if 13 <= len(digits) <= 19 and all(c.isdecimal() or c in " -" for c in value.strip()):
-            doubled = [d * 2 - 9 * (d > 4) for d in digits[-2::-2]]
-            if (sum(digits[-1::-2]) + sum(doubled)) % 10 == 0:
-                return True
     return False
 
 
@@ -89,17 +86,14 @@ def sort_question(label, options=(), category=None, long=False):
 
     Whatever says that a question is special counts, because a wrong "ordinary" is worse than
     a wrong "special". category is what was found out while filling, long is for large text fields."""
-    declines = any(phrase(o) in map(phrase, LABELS["options"]["decline"]) for o in options)
-    kind = self_id_kind(label) or self_id_by_options(options)
+    kind = kind_of(label, options)
     if kind or category == "demographic":
         return "self_identification", kind or "other", False
-    if declines:  # nearly always, but some forms offer it for other questions too
+    if may_decline(options):  # nearly always, but some forms offer it for other questions too
         return "self_identification", None, True
-    listed = next((g for g in ("secret", "signature", "consent", "work_permission", "this_job")
-                   if mentions(label, WORDS[g])), None)
-    group = listed or (category if category != "fact" else None)
-    if group:
-        return group, None, False
+    listed = [g for g in ("secret", "signature", "consent", "work_permission", "this_job") if mentions(label, WORDS[g])]
+    if listed or category not in ("fact", None):
+        return listed[0] if listed else category, None, False
     near = similar.clear_kind(label)
     if near == "self_identification" or similar.maybe_private(label):
         return "self_identification", None, True
@@ -116,24 +110,26 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def known_fact(seen, facts, topic, kind):
+    """The fact that an answer belongs to, or None, and whether it is certainly about the same thing."""
+    def first(test):
+        """The first fact that passes a test, or None."""
+        return next(filter(test, facts), None)
+    if old := (same_question(seen, facts) or seen.field and first(lambda f: f.field == seen.field) or
+               kind not in (None, "other") and first(lambda f: f.private and f.kind == kind)):
+        return old, True
+    if seen.fact and (used := first(lambda f: f.id == seen.fact)):
+        # It answered this question before the user corrected it, but the question may still be
+        # a different one: "Do you need a visa?" is not "Can you work here?".
+        return used, phrase(used.topic) == phrase(topic)
+    return first(lambda f: phrase(f.topic) == phrase(topic)), False
+
+
 def merge(seen, facts, topic, private=False, kind=None, labels=(), reusable_wording=True, maybe=False):
     """The change that records an observation, given what it is about."""
     values = [v.strip() for v in seen.values if v.strip()]
-    value = ", ".join(values)
-    sure = True  # whether the fact is certainly about the same thing
-    old = same_question(seen, facts)
-    if not old and seen.field:
-        old = next((f for f in facts if f.field == seen.field), None)
-    if not old and kind not in (None, "other"):
-        old = next((f for f in facts if f.private and f.kind == kind), None)
-    if not old and (used := next((f for f in facts if seen.fact and f.id == seen.fact), None)):
-        # It answered this question before the user corrected it, but the question may still be
-        # a different one: "Do you need a visa?" is not "Can you work here?".
-        old, sure = used, phrase(used.topic) == phrase(topic)
-    if not old:
-        old = next((f for f in facts if phrase(f.topic) == phrase(topic)), None)
-        sure = False
-    details = {"value": value, "values": values if len(values) > 1 else [], "updated": now(),
+    old, sure = known_fact(seen, facts, topic, kind)
+    details = {"value": ", ".join(values), "values": values if len(values) > 1 else [], "updated": now(),
                "labels": list(labels), "source": "learned"}
     wording = [seen.label] if reusable_wording else []
     if not old:

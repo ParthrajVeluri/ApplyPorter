@@ -15,6 +15,16 @@ def phrase(text):
     return f" {' '.join(words(text))} "
 
 
+def squeeze(text):
+    """A text without spaces, punctuation and capitals: "Chat App" is "ChatApp"."""
+    return "".join(words(text))
+
+
+def is_one_of(text, phrases):
+    """Whether a text has the same words as one of the phrases."""
+    return phrase(text) in map(phrase, phrases)
+
+
 def mentions(text, phrases):
     """Whether a text contains one of the phrases, as whole words."""
     text = phrase(text)

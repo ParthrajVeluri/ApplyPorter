@@ -1,9 +1,8 @@
 // Learns facts from what the user fills in after a click on "Fill this form". The server proposes
 // what to do with each answer, without asking an AI model. What is unclear is asked here.
-import { $, buttons, element } from "./dom.js";
-import { addPrivateBox, showPrivate } from "./fact-list.js";
 import { changeFacts, keepNumbers, numbers, sameText } from "./facts.js";
 import { server } from "./server.js";
+import { show, state } from "./state.js";
 import { profile } from "./storage.js";
 
 // What filling in the form found out, which says more about a question than its text alone.
@@ -25,7 +24,7 @@ async function handleWaiting() {
   if (!waiting.length) return;
   const group = [...new Map(waiting.map((o) => [o.id, o])).values()]; // the latest of each field
   waiting = [];
-  $("learn-problem").hidden = true;
+  show({ learnProblem: "" });
   try {
     const { changes, numbers: fresh } = await server("/learn", { facts: profile.facts, observations: group, numbers }, { quiet: true });
     await keepNumbers(fresh);
@@ -37,9 +36,7 @@ async function handleWaiting() {
     }
   } catch (err) {
     waiting = [...group, ...waiting];
-    $("learn-problem").querySelector("span").textContent = `Not saved yet: ${err.message}`;
-    $("learn-problem").hidden = false;
-    $("learned").hidden = false;
+    show({ learnProblem: `Not saved yet: ${err.message}` });
   }
 }
 
@@ -60,12 +57,9 @@ async function applyChange(seen, change) {
       "Save separately": () => saveChange(seen, { ...change, expected: null }), "Don't save": () => {} });
   }
   if (change.action === "unsure") {
-    const item = showLearned(seen, change.reason, {
-      Save: () => saveChange(seen, { ...change, fact: { ...change.fact, private: box.checked } }), "Don't save": () => {} });
-    const box = addPrivateBox(item);
-    box.checked = true;
-    item.querySelector(".private .why").textContent = "untick to let AI use it";
-    return;
+    return showLearned(seen, change.reason, {
+      Save: (box) => saveChange(seen, { ...change, fact: { ...change.fact, private: box } }), "Don't save": () => {} },
+      { box: true, why: "untick to let AI use it" });
   }
   await saveChange(seen, change);
 }
@@ -88,7 +82,7 @@ async function saveChange(seen, { fact, expected }) {
   }
   usedFacts.set(seen.id, fact.id);
   if (before?.value === fact.value) return; // only learned another wording of the question
-  const item = showLearned(seen, `${before ? "Updated" : "Saved"}: ${fact.topic}: ${fact.value}`, {
+  showLearned(seen, `${before ? "Updated" : "Saved"}: ${fact.topic}: ${fact.value}`, {
     Undo: () => changeFacts((facts) => {
       const now = facts.find((f) => f.id === fact.id);
       if (now?.value !== fact.value) return facts; // changed again since then
@@ -96,25 +90,25 @@ async function saveChange(seen, { fact, expected }) {
       return before ? facts.map((f) => f !== now ? f
         : { ...before, private: now.private === fact.private ? earlier : now.private }) : facts.filter((f) => f !== now);
     }),
-  });
-  item.dataset.fact = fact.id;
-  addPrivateBox(item);
-  showPrivate(fact.id);
+  }, { fact: fact.id });
 }
 
-// One entry for each field, with buttons that remove the entry again.
-export function showLearned(seen, text, actions) {
-  document.querySelector(`#learned li[data-field="${seen.id}"]`)?.remove();
-  const item = element("li", "");
-  item.dataset.field = seen.id;
-  item.append(element("div", seen.label, "question"), element("div", text, "answer"));
-  const closing = Object.entries(actions).map(([name, action]) => [name, async () => {
-    await action();
-    item.remove();
-    $("learned").hidden = !$("learned").querySelector("li") && $("learn-problem").hidden;
-  }]);
-  if (closing.length) item.append(buttons(Object.fromEntries(closing)));
-  $("learned").querySelector("ul").prepend(item);
-  $("learned").hidden = false;
-  return item;
+let lastKey = 0;
+
+// One entry for each field, with buttons that remove the entry again. more: { fact (id) } shows the
+// "Private" box of a saved fact, { box, why } one that is not saved yet and is given to the actions.
+export function showLearned(seen, text, actions, more = {}) {
+  const entry = { key: ++lastKey, seen, text, actions, ...more };
+  show({ learned: [entry, ...state.learned.filter((e) => e.seen.id !== seen.id)] });
+}
+
+// Ticks the box of an entry that is not saved yet.
+export const tickLearned = ({ key }, box) => show({ learned: state.learned.map((e) => e.key === key ? { ...e, box } : e) });
+
+// Does what the user chose for an entry, and removes it.
+/** @param {any} entry @param {string} name */
+export async function chooseLearned(entry, name) {
+  const { key, actions, box } = entry;
+  await actions[name](box);
+  show({ learned: state.learned.filter((e) => e.key !== key) });
 }

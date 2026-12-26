@@ -1,18 +1,14 @@
 // Starts the portal: its pages, and who may see them.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
 import { Problem } from '@/components/problem'
 import { Shell } from '@/components/shell'
-import { auth, useSession } from '@/lib/auth'
+import { queries } from '@/lib/api'
+import { useSession } from '@/lib/auth'
 import './index.css'
-
-const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } })
-auth.onAuthStateChange((event) => {
-  if (event === 'SIGNED_OUT') queries.clear() // the next user must not see this one's list
-})
 
 // Each page is its own file, so that a visitor loads only what is needed.
 const Dashboard = lazy(() => import('@/pages/dashboard'))
@@ -29,7 +25,7 @@ function Private() {
   const session = useSession()
   const { pathname, hash } = useLocation()
   if (session === undefined) return null
-  return session ? <Shell email={session.user.email ?? ''} user={session.user.id} /> : <Navigate to="/login" replace state={pathname === '/tailor' ? pathname + hash : null} />
+  return session ? <Shell key={session.id} email={session.email} user={session.id} /> : <Navigate to="/login" replace state={pathname === '/tailor' ? pathname + hash : null} />
 }
 
 /** Pages for visitors who are not logged in. */

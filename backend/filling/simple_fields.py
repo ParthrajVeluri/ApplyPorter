@@ -12,7 +12,7 @@ from functools import cache
 from backend.language.dates import as_date, is_now, read_date
 from backend.language.labels import LABELS
 from backend.language.places import country_codes, place_parts, regions
-from backend.language.text import phrase, words
+from backend.language.text import is_one_of, phrase, words
 
 NOT_IN_RESUME = LABELS["not_in_resume"]
 OPTIONAL = {"optional", "required", "opcional", "obligatorio", "facultatif", "obligatoire", "pflichtfeld"}
@@ -115,7 +115,7 @@ def name_parts(name):
 def ends(entry):
     """When an entry ended, for comparing: (year, month). An entry that goes on ends last."""
     if is_now(entry.get("end_date") or "") or entry.get("start_date") and not entry.get("end_date"):
-        return 9999, 12
+        return GOES_ON
     year, month, _ = read_date(entry.get("end_date"), entry=True)
     return year or 0, month or 0
 
@@ -126,6 +126,10 @@ def latest(entries, key):
     if not ranked or not key(ranked[0])[0]:
         return None
     return ranked[0] if len(ranked) == 1 or key(ranked[0]) > key(ranked[1]) else None
+
+
+OF_JOB = {"current_company": "company", "current_title": "title"}
+OF_SCHOOL = {"school": "institution", "degree": "degree", "major": "field", "graduation": "end_date", "gpa": "gpa"}
 
 
 def from_resume(key, field, resume, keys):
@@ -145,16 +149,11 @@ def from_resume(key, field, resume, keys):
         return contact.get(key)
     if key in ("city", "region", "country"):
         return place_parts(contact.get("location")).get(key)
-    if key in ("current_company", "current_title"):
-        entry = latest(resume.get("experience") or [], ends)
-        today = date.today()
-        now = entry and ends(entry) >= (today.year, today.month)
-        recent = {"recent", "previous", "last"} & set(words(field.label))
-        return entry.get("company" if key == "current_company" else "title") if now or entry and recent else None
-    if key in ("school", "degree", "major", "graduation", "gpa"):
-        entry = latest(resume.get("education") or [], ends)
-        names = {"school": "institution", "major": "field", "graduation": "end_date"}
-        return entry.get(names.get(key, key)) if entry else None
+    if key in OF_JOB and (entry := latest(resume.get("experience") or [], ends)):
+        today, recent = date.today(), {"recent", "previous", "last"} & set(words(field.label))
+        return entry.get(OF_JOB[key]) if recent or ends(entry) >= (today.year, today.month) else None
+    if key in OF_SCHOOL and (entry := latest(resume.get("education") or [], ends)):
+        return entry.get(OF_SCHOOL[key])
     return None
 
 
@@ -174,6 +173,8 @@ def value_for(field, key, value):
 
 # ---------- Blocks to add, such as one for each job ----------
 
+UNSAID = "Your resume does not say this"
+GOES_ON = 9999, 12  # when something ends that has not ended
 PARTS = {"title": "title", "company": "company", "location": "location", "school": "institution",
          "degree": "degree", "major": "field", "gpa": "gpa", "name": "name", "issuer": "issuer",
          "link": "link"}
@@ -220,32 +221,29 @@ def section_value(field, resume):
     entries = entries_of(kind, resume) if kind else []
     key = section_key(field) if kind else None
     if key is None or not 0 <= field.row < len(entries):
-        return [], "Your resume does not say this"
+        return [], UNSAID
     entry = entries[field.row]
     if key == "now":
-        now = ends(entry) == (9999, 12)
+        now = ends(entry) == GOES_ON
         if field.kind == "checkbox":
-            return (field.options[:1], "") if now else ([], "")
-        yes = pick(field, None, lambda option, _: any(same_text(option, y) for y in LABELS["yes" if now else "no"]))
-        return yes, "" if yes else "Your resume does not say this"
+            return field.options[:1] if now else [], ""
+        yes = pick(field, LABELS["yes" if now else "no"], is_one_of)
+        return yes, "" if yes else UNSAID
     side, _, part = key.partition("_")
     if side in ("start", "end"):
         text = entry.get(f"{side}_date") or ""
-        if side == "end" and ends(entry) == (9999, 12):
+        if side == "end" and ends(entry) == GOES_ON:
             return [], ""  # it has not ended, so there is nothing to fill in
         value = as_date(field, text, part or None)
         return ([value], "") if value else ([], f"Your resume only says “{text}”" if text else "Your resume gives no date")
     if key == "text":
         points = entry.get("highlights") or [*(entry.get("honors") or []), *(entry.get("details") or [])]
-        text = ""
-        for point in points:  # as many whole points as fit
-            longer = f"{text}\n• {point}".strip() if len(points) > 1 else point
-            if field.max_length and len(longer) > field.max_length:
-                break
-            text = longer
-        return ([text], "") if text else ([], "Your resume does not say this")
+        lines = [f"• {point}".strip() for point in points] if len(points) > 1 else points
+        while field.max_length and len("\n".join(lines)) > field.max_length:  # as many whole points as fit
+            lines = lines[:-1]
+        return (["\n".join(lines)], "") if any(lines) else ([], UNSAID)
     value = entry.get("url" if key == "url" else PARTS[key])
     if not value:
-        return [], "Your resume does not say this"
+        return [], UNSAID
     found = value_for(field, key, value)
     return (found, "") if found else ([], f"No option clearly matches “{value}”")

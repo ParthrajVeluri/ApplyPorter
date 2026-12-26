@@ -18,6 +18,7 @@ from backend.knowledge.private import is_private
 
 PART = 12_000  # characters of a file that the model reads at once
 SUPPORTED = 0.85  # the part of the words of a statement that its file must have
+VALUES = ("role", "where", "start_date", "end_date", "link")  # the parts of an entry that hold one text
 
 
 class Statement(BaseModel):
@@ -136,7 +137,7 @@ def checked(found: FoundEntry, source):
     if not source.has(found.name):
         return None
     values = {part: text if (text := (getattr(found, part) or "").strip()) and source.has(text) else ""
-              for part in ("role", "where", "start_date", "end_date", "link")}
+              for part in VALUES}
     return Entry(kind=found.kind, name=found.name.strip(), **values, files=[source.name],
                  skills=[s for s in dict.fromkeys(map(str.strip, found.skills)) if source.has(s)],
                  facts=source.statements(found.facts))

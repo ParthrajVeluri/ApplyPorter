@@ -42,10 +42,11 @@ function toggleGroups() {
   return [...groups.values()];
 }
 
+// What the browser should fill in here by itself, such as "email", or "".
+const autofill = (el) => (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).pop();
 // Whether the page marks a field as the applicant's own name, email or phone.
 function ownDetail(el) {
-  const token = (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).pop();
-  if (["name", "email", "tel"].includes(token)) return token;
+  if (["name", "email", "tel"].includes(autofill(el))) return autofill(el);
   return ["email", "tel"].includes(el.type) &&
     document.querySelectorAll(`input[type=${el.type}]`).length === 1 ? el.type : null;
 }
@@ -54,7 +55,7 @@ const SEARCH = "[data-automation-id=searchBox], [data-automation-id=multiSelectC
 const CHIPS = "[data-automation-id=selectedItem], [class*=multi-value__label], [class*=multiValueLabel]";
 const comboBox = (el) => el.closest("[data-automation-id=multiSelectContainer]") ||
   el.closest("[class*=control]") || el.parentElement;
-const chipsOf = (el) => [...comboBox(el).querySelectorAll(CHIPS)].map((c) => clean(c.textContent)).filter(Boolean);
+const chipsOf = (el) => textsOf(comboBox(el).querySelectorAll(CHIPS)).filter(Boolean);
 // What a dropdown shows before anything is chosen, such as "Select One".
 const PLACEHOLDER = /^[\W_]*$|^(please )?(select|choose|pick)/i;
 // What a dropdown or search field shows as chosen, or "".
@@ -105,14 +106,13 @@ function scanToggles(add) {
 // The options of a plain dropdown, and what is chosen.
 function selectOptions(el) {
   const options = new Map();
-  for (const o of el.options) {
+  for (const o of choices(el.options)) {
     const name = clean(o.textContent);
-    if (name && o.value && !o.disabled && !options.has(name)) options.set(name, o);
+    if (name && !options.has(name)) options.set(name, o);
   }
-  const chosen = [...el.selectedOptions].filter((o) => o.value && !o.disabled);
   // A dropdown without an empty choice always has a value; it counts as not yet answered.
   const touched = el.multiple || [...el.options].some((o) => !o.value || o.disabled);
-  return [options, touched ? clean(chosen.map((o) => o.textContent).join(", ")) : ""];
+  return [options, touched ? textsOf(choices(el.selectedOptions)).join(", ") : ""];
 }
 
 // Whether a control is not a question: a button, a trap, or a part of something else.
@@ -126,13 +126,12 @@ const isNoField = (el) => (el.tagName === "INPUT" && NO_FIELD.includes(el.type))
 async function scan(open = true, done = []) {
   const found = [];
   const add = (el, field, value) => {
-    const id = remember(el, field);
     found.push({
-      id, kind: field.kind, label: label(field.label), value,
+      id: remember(el, field), kind: field.kind, label: label(field.label), value,
       options: field.options ? [...field.options.keys()] : [],
       required: !!(el.required || el.getAttribute("aria-required") === "true" || /[*✱]\s*$/.test(field.label)),
       max_length: el.maxLength > 0 ? el.maxLength : null, field: ownDetail(el),
-      autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).pop() || null,
+      autocomplete: autofill(el) || null,
       ...surroundings(el, field.label),
       top: el.getBoundingClientRect().top + scrollY,
     });
@@ -153,7 +152,7 @@ async function scan(open = true, done = []) {
       // Its own label may only say "Attach", so add what stands around it.
       const text = boxLabel([el]) ||
         [...new Set([ownLabel(el), nearbyText([el], [])])].filter(Boolean).join(" - ") || el.name;
-      add(el, { kind: "file", label: text }, el.files.length ? el.files[0].name : "");
+      add(el, { kind: "file", label: text }, el.files[0]?.name ?? "");
       continue;
     }
     const menu = el.matches(MENU_BUTTON);
@@ -174,7 +173,7 @@ async function scan(open = true, done = []) {
       let texts = [];
       const wanted = open === "block" ? blocks.at(-1).box.contains(el) : open && !done.includes(ids.get(el));
       if (wanted && !value && !el.matches(SEARCH)) { // that one shows nothing before a search
-        texts = (await openMenu(el)).map((o) => clean(o.textContent)).filter((t) => !menu || !PLACEHOLDER.test(t));
+        texts = textsOf(await openMenu(el)).filter((t) => !menu || !PLACEHOLDER.test(t));
         await closeMenu(el);
       }
       const before = fields.get(ids.get(el));

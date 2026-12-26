@@ -31,6 +31,11 @@ class Fact(BaseModel):
     labels: list[str] = []  # for private facts: what the answer means, from SELF_ID
     field: str | None = None  # "name", "email" or "tel" if it answers such a field
 
+    @property
+    def source_text(self):
+        """How the user reads that an answer is based on this fact."""
+        return f"Extra fact: {self.topic}: {self.value}"
+
     def answers(self):
         """The answer, or each of them if there are several."""
         return self.values or [self.value]
@@ -93,6 +98,17 @@ class Answer(BaseModel):
     # "consent", "opinion", "extra", "this_job" or "work_permission" with its country.
     category: str | None = None
     country: str | None = None
+
+
+def blank(field, reason, category=None, may_draft=False):
+    """No answer, with the reason that the user reads."""
+    return Answer(id=field.id, status="blank", reason=reason, category=category, may_draft=may_draft)
+
+
+def fill(field, values, source, fact=None, category="fact"):
+    """An answer that goes into the form. source: where it comes from, as the user reads it."""
+    return Answer(id=field.id, status="fill", values=values, sources=[source], category=category,
+                  fact=fact and fact.id, used=[fact.id] if fact and fact.id else [])
 
 
 # ---------- Reasons that the user sees ----------

@@ -1,6 +1,7 @@
 // All applications of the user, as a table or a board. What is shown is part of the address, so that
 // the browser's back button works.
 import { useQuery } from '@tanstack/react-query'
+import { countBy } from 'es-toolkit'
 import { Columns3Icon, ListIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -46,11 +47,7 @@ export default function Dashboard() {
     }, { replace })
   const open = (number: string) => set({ open: number, add: null })
 
-  const counts = useMemo(() => {
-    const found = new Map<Status, number>()
-    for (const a of all) found.set(a.status, (found.get(a.status) ?? 0) + 1)
-    return found
-  }, [all])
+  const counts = useMemo(() => countBy(all, (a) => a.status), [all])
   const found = useMemo(
     () => all.filter((a) => (board || !status || a.status === status) && (!typed || `${a.company} ${a.title}`.toLocaleLowerCase().includes(typed))),
     [all, board, status, typed],
@@ -78,7 +75,7 @@ export default function Dashboard() {
               <ToggleGroup type="single" value={status ?? 'all'} onValueChange={(value) => set({ status: !value || value === 'all' ? null : value }, true)} spacing={1} aria-label="Show" className="-mx-4 max-w-[100vw] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
                 <ToggleGroupItem value="all">All <Count number={all.length} /></ToggleGroupItem>
                 {STATUSES.map(({ value, label, color }) => (
-                  <ToggleGroupItem key={value} value={value}><Dot color={color} />{label} <Count number={counts.get(value) ?? 0} /></ToggleGroupItem>
+                  <ToggleGroupItem key={value} value={value}><Dot color={color} />{label} <Count number={counts[value] ?? 0} /></ToggleGroupItem>
                 ))}
               </ToggleGroup>
             )}

@@ -21,11 +21,11 @@ from pathlib import Path
 from typing import Annotated
 
 import uvicorn
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StringConstraints
 
-from backend.accounts.login import login_details, may_use_ai
+from backend.accounts import login
 from backend.ai.costs import spending
 from backend.ai.model import on_gpu
 from backend.drafting.drafts import draft_answers, is_general
@@ -49,6 +49,7 @@ PORT = 8000
 
 app = FastAPI(title="ApplyPorter", docs_url=None, redoc_url=None, openapi_url=None)
 log = logging.getLogger("uvicorn.error")
+app.include_router(login.router)
 app.include_router(applications.router)
 one_at_a_time = threading.Lock()  # a small graphics card cannot run two model calls at once
 
@@ -185,7 +186,7 @@ async def only_our_apps(request, call_next):
     if host not in settings()["server"]["hosts"] or (request.method != "GET" and not ours):
         return JSONResponse({"error": "only ApplyPorter's own extension and portal may use this"}, 403)
     try:
-        return await call_next(request)
+        return await login.with_login(request, call_next)
     except Exception as err:
         note_problem(err)
         return JSONResponse({"error": UNAVAILABLE}, 500)
@@ -228,7 +229,7 @@ def used(spent):
 
 # ---------- The web addresses ----------
 
-LOGIN = [Depends(may_use_ai)]  # filling in forms costs money, so it needs a login
+forms = APIRouter(dependencies=[Depends(login.may_use_ai)])  # filling in forms costs money, so it needs a login
 
 
 @app.get("/health")
@@ -237,7 +238,7 @@ def health():
     local = provider() == "ollama"
     details = {"models": [model_name()], "on_gpu": on_gpu()} if in_dev_mode() else {}
     return {"app": "ApplyPorter", "mode": settings()["app"]["mode"], "provider": provider(),
-            "login": login_details(),
+            "login": settings()["server"]["portal"] if settings()["server"]["login"] == "yes" else None,  # where to log in
             "cached": not local and settings()["openai"]["cache"] != "off",
             # A small local model does better with a few questions at a time.
             "questions": 6 if local else QUESTIONS, "drafts": 1 if local else 10, **details}
@@ -256,7 +257,7 @@ def pages_of_file(file):
         return read_pages(path)
 
 
-@app.post("/knowledge/read", dependencies=LOGIN)
+@forms.post("/knowledge/read")
 def read_reference(file: ReferenceFile):
     """What one file of the reference folder says about the user. One request for each file."""
     pages = pages_of_file(file)
@@ -265,26 +266,26 @@ def read_reference(file: ReferenceFile):
     return {**found.model_dump(), **used(spent)}
 
 
-@app.post("/knowledge/join", dependencies=LOGIN)
+@forms.post("/knowledge/join")
 def join_files(request: JoinRequest):
     """One list of entries from all files. No model is asked."""
     entries, other = join(request.files, request.corrections)
     return {"entries": entries, "other": other}
 
 
-@app.post("/check-file", dependencies=LOGIN)
+@forms.post("/check-file")
 def check_file(file: FinishedFile):
     """Read a finished resume back as an employer's system would. No model is asked."""
     return {"lost": lost_values(pages_of_file(file), file.values)}
 
 
-@app.post("/asks-for-letter", dependencies=LOGIN)
+@forms.post("/asks-for-letter")
 def letter_field(request: LetterRequest):
     """Whether one of the fields is for a cover letter. No model is asked."""
     return {"letter": any(asks_for_letter(field) for field in request.fields)}
 
 
-@app.post("/tailor", dependencies=LOGIN)
+@forms.post("/tailor")
 def tailored(request: TailorRequest):
     """Build the resume for a job, with a cover letter if the application asks for one."""
     with model_work(limited=True, pages=True, most=settings()["openai"]["cents_per_tailoring"] or None) as spent:
@@ -292,7 +293,7 @@ def tailored(request: TailorRequest):
     return {**found.model_dump(), **used(spent)}
 
 
-@app.post("/letter", dependencies=LOGIN)
+@forms.post("/letter")
 def letter_again(request: TailorRequest):
     """Write only the cover letter again, with the user's own reason for this job."""
     with model_work(limited=True, pages=True, most=settings()["openai"]["cents_per_tailoring"] or None) as spent:
@@ -300,7 +301,7 @@ def letter_again(request: TailorRequest):
     return {"letter": found, **used(spent)}
 
 
-@app.post("/score", dependencies=LOGIN)
+@forms.post("/score")
 def scored(request: ScoreRequest):
     """How well an edited resume matches the job. No model is asked."""
     try:
@@ -310,7 +311,7 @@ def scored(request: ScoreRequest):
         forget()
 
 
-@app.post("/resume", dependencies=LOGIN)
+@forms.post("/resume")
 def resume(file: ResumeFile):
     """Turn a resume into JSON, and list what may be wrong or missing in it."""
     text = "\n".join(pages_of_file(file)).strip()
@@ -320,25 +321,28 @@ def resume(file: ResumeFile):
     return {"resume": result, "invented": invented, "missing": missing, **used(spent)}
 
 
-@app.post("/answers", dependencies=LOGIN)
+def filled(request, work):
+    """Answers or drafts for the fields of a form, within the limit of its page."""
+    with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
+        found = work(request.fields, request.profile, request.posting)
+    return {"answers": found, "numbers": new, **used(spent)}
+
+
+@forms.post("/answers")
 def answers(request: AnswersRequest):
     """Answer the fields of a form, with drafts for the open questions if there is money left."""
-    with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
-        found = answer_fields(request.fields, request.profile, request.posting)
-    return {"answers": found, "numbers": new, **used(spent)}
+    return filled(request, answer_fields)
 
 
-@app.post("/draft", dependencies=LOGIN)
+@forms.post("/draft")
 def draft(request: AnswersRequest):
     """Write the drafts that did not come with the answers."""
-    with model_work(limited=True, **request.page.model_dump()) as spent, similar.remembering(request.numbers) as new:
-        found = draft_answers(request.fields, request.profile, request.posting)
-    return {"answers": found, "numbers": new, **used(spent)}
+    return filled(request, draft_answers)
 
 
 # The others need neither OpenAI nor Ollama, so they cost nothing.
 
-@app.post("/sections", dependencies=LOGIN)
+@forms.post("/sections")
 def sections(request: SectionsRequest):
     """How many blocks to add to each section: one for each entry of the resume."""
     kinds = [section_kind(s.label) or section_kind(s.button) for s in request.sections]
@@ -348,31 +352,34 @@ def sections(request: SectionsRequest):
                          for s, kind in zip(request.sections, kinds) if kind and kinds.count(kind) == 1]}
 
 
-@app.post("/general", dependencies=LOGIN)
+@forms.post("/general")
 def general(request: KeepRequest):
     """Whether a reviewed draft can be used again in another application."""
     return {"general": is_general(request.question, request.text, request.profile, request.posting)}
 
 
-@app.post("/learn", dependencies=LOGIN)
+@forms.post("/learn")
 def learn_answers(request: LearnRequest):
     """Propose changes to the user's facts. The extension saves them on the device."""
     with similar.remembering(request.numbers) as new:
         return {"changes": learn(request.observations, request.facts), "numbers": new}
 
 
-@app.post("/classify", dependencies=LOGIN)
+@forms.post("/classify")
 def classify_topics(request: ClassifyRequest):
     """Say which topics are private, or about the user as a person."""
     return {"topics": classify(request.topics)}
 
 
-@app.post("/tidy", dependencies=LOGIN)
+@forms.post("/tidy")
 def tidy_facts(request: TidyRequest):
     """Find facts that may be merged or removed. The user decides."""
     with similar.remembering(request.numbers) as new:
         similar_ones, unused = tidy(request.facts)
         return {"similar": similar_ones, "unused": unused, "numbers": new}
+
+
+app.include_router(forms)
 
 
 def main():

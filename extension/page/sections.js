@@ -27,7 +27,6 @@ function headingOf(button) {
   for (let box = button.parentElement; box && box !== document.body; box = box.parentElement) {
     const named = box.matches(BOX) && nameOfBox(box);
     const above = [...box.querySelectorAll("h1, h2, h3, h4, h5, h6, legend, [role=heading]")]
-      
       // Not those of a block that is there already, such as "End date" or "Employment 1".
       .filter((h) => visible(h) && follows(h, button) && !/\d$/.test(clean(h.textContent)) && (!h.closest(BOX) || h.closest(BOX).contains(button)));
     if (named || above.length) return { box, heading: above.at(-1), label: label(named || above.at(-1).textContent) };

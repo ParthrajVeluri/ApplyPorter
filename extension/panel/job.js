@@ -1,7 +1,7 @@
 // The job that the user applies for: its name in the panel, and its description if that is on another
 // page. The description is kept until Chrome closes, for this tab only.
-import { $, element, guard } from "./dom.js";
 import { openPage, page, tabId } from "./page.js";
+import { show } from "./state.js";
 
 const JOB = `job ${tabId}`;
 
@@ -12,14 +12,7 @@ export async function savedJob() {
 }
 
 // Shows whether a description is saved.
-export async function showJob() {
-  const job = await savedJob();
-  $("job-box").querySelector("summary").textContent = job ? "Drafts will fit another page’s job" : "Job described on another page?";
-  $("job-box").open = !!job;
-  $("job").textContent = job ? `Drafts will fit this job: ${job.title}` : "Open that page and click here first, so that drafts fit the job.";
-  $("read-job").textContent = job ? "Read another job" : "Read this job";
-  $("forget-job").hidden = !job;
-}
+export const showJob = async () => show({ job: await savedJob() });
 
 // Reads the description on the page that is open now.
 export async function readJob() {
@@ -40,8 +33,7 @@ export async function forgetJob() {
 // Shows the title of the tab. Chrome tells it; the page itself is not read before a click.
 export async function showPageTitle() {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
-  $("page-title").textContent = tab?.title || "Job application";
-  $("page-host").textContent = tab?.url ? new URL(tab.url).host : "";
+  show({ page: { title: tab?.title, host: tab?.url && new URL(tab.url).host } });
 }
 
 // A form can be embedded from a job site that the click on the icon does not cover. This offers to
@@ -49,9 +41,6 @@ export async function showPageTitle() {
 export async function offerAccess(after) {
   const origins = [...new Set(await page(0, "embedded"))].map((o) => `${o}/*`);
   if (!origins.length || await chrome.permissions.contains({ origins })) return;
-  $("allow").replaceChildren(element("span", `Allow access to the form from ${origins.map((o) => new URL(o).host).join(", ")}`));
-  $("allow").hidden = false;
-  $("allow").onclick = guard(async () => {
-    if (await chrome.permissions.request({ origins })) after();
-  });
+  show({ allow: { hosts: origins.map((o) => new URL(o).host).join(", "),
+    action: async () => { if (await chrome.permissions.request({ origins })) await after(); } } });
 }

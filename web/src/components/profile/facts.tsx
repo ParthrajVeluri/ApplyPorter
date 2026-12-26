@@ -3,7 +3,7 @@ import { changeFacts, classifyFacts, editFact, putBack, setPrivate, TIDY_FROM } 
 import { PlusIcon, SearchIcon, XIcon } from 'lucide-react'
 import { lazy, Suspense, useDeferredValue, useId, useState } from 'react'
 import { toast } from 'sonner'
-import { Ask } from '@/components/profile/parts'
+import { Ask } from '@/components/ask'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'

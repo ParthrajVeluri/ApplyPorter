@@ -20,18 +20,20 @@ export const disk = {
   /** @type {any} */
   folder: null,
 
-  // A file of the folder, or null if there is none with this name.
-  async read(name) {
+  // A file of the folder or of one inside it, or null if there is none with this name.
+  /** @param {string} name @param {any} folder */
+  async read(name, folder = disk.folder) {
     try {
-      return await (await disk.folder.getFileHandle(name)).getFile();
+      return await (await folder.getFileHandle(name)).getFile();
     } catch (err) {
       if (err.name === "NotFoundError") return null;
       throw err;
     }
   },
 
-  async write(name, content) {
-    const writer = await (await disk.folder.getFileHandle(name, { create: true })).createWritable();
+  /** @param {string} name @param {any} content @param {any} folder */
+  async write(name, content, folder = disk.folder) {
+    const writer = await (await folder.getFileHandle(name, { create: true })).createWritable();
     await writer.write(content);
     await writer.close();
   },
@@ -107,9 +109,11 @@ export async function pack(file) {
 }
 
 // Saves a value as a file among the user's downloads.
-export function download(name, value) {
+export const download = (name, value) => downloadBlob(name, new Blob([toText(value)], { type: "application/json" }));
+// The same for something that is a file already.
+export function downloadBlob(name, blob) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([toText(value)], { type: "application/json" }));
+  link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);

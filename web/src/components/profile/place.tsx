@@ -29,7 +29,7 @@ export function Place() {
   return (
     <Row icon={<FolderIcon />} title={canUseFolder ? 'Keep your profile in a folder' : 'This browser cannot save to a folder'} text={canUseFolder ? text : `${text} Chrome can use a folder.`}>
       {canUseFolder && <Button onClick={() => attempt(pickFolder)}>Choose folder</Button>}
-      <FileButton accept=".json" onFile={(file) => attempt(() => importFile(file))}><UploadIcon />Import</FileButton>
+      <FileButton accept=".json" onFiles={([file]) => attempt(() => importFile(file))}><UploadIcon />Import</FileButton>
       {resume && <Button variant="outline" onClick={() => exportPart('resume')}><DownloadIcon />resume.json</Button>}
       {!!facts.length && <Button variant="outline" onClick={() => exportPart('facts')}><DownloadIcon />facts.json</Button>}
       {hasKnowledge() && <Button variant="outline" onClick={() => exportPart('knowledge')}><DownloadIcon />knowledge.json</Button>}

@@ -4,14 +4,14 @@ for what only the user can do. Certain matches only.
 from urllib.parse import urlsplit
 
 from backend.filling.checks import fits
-from backend.filling.form import Answer, CHOICES, ONLY_YOU, REMEMBERED, WRITTEN
+from backend.filling.form import Answer, blank, CHOICES, fill, ONLY_YOU, REMEMBERED, WRITTEN
 from backend.filling.self_id import is_labelled
 from backend.filling.simple_fields import (
     choose, from_resume, key_of, lookup, NOT_IN_RESUME, pick, plain, same_country, same_region,
     same_text, section_key, section_value, value_for)
 from backend.language import similar
 from backend.language.labels import LABELS, WORDS
-from backend.language.text import mentions, phrase, words
+from backend.language.text import is_one_of, mentions, phrase, words
 from backend.profile.facts import same_question, usable
 
 # ---------- Files ----------
@@ -21,7 +21,7 @@ def file_purpose(label):
     """What a file field is for: resume, autofill, cover_letter, other, or None if it is unclear."""
     if label in LABELS["files"]:
         return LABELS["files"][label]
-    same = [kind for kind, texts in LABELS["file_examples"].items() if phrase(label) in map(phrase, texts)]
+    same = [kind for kind, texts in LABELS["file_examples"].items() if is_one_of(label, texts)]
     return same[0] if same else similar.clear_kind(label, "file_examples")
 
 
@@ -39,8 +39,7 @@ def answer_files(fields, letter=False):
                "cover_letter": "Click “Tailor resume” to get a cover letter, or attach your own"}
     return [Answer(id=f.id, status="attach") if (wants := file_purpose(f.label)) == "resume" else
             Answer(id=f.id, status="attach", values=["letter"]) if letter and wants == "cover_letter" else
-            Answer(id=f.id, status="blank", reason=reasons.get(
-                wants, "Not a resume field; please attach the file yourself"))
+            blank(f, reasons.get(wants, "Not a resume field; please attach the file yourself"))
             for f in fields]
 
 
@@ -80,17 +79,6 @@ def site_name(link):
     return [part for part in host.split(".")[:-1] if part != "www"]
 
 
-def fill(field, values, source, fact=None, category="fact"):
-    """An answer that goes into the form. source: where it comes from, as the user reads it."""
-    return Answer(id=field.id, status="fill", values=values, sources=[source], category=category,
-                  fact=fact and fact.id, used=[fact.id] if fact and fact.id else [])
-
-
-def blank(field, reason, category=None):
-    """No answer, with the reason that the user reads."""
-    return Answer(id=field.id, status="blank", reason=reason, category=category)
-
-
 def known_answer(field, profile, keys=()):
     """An answer that needs no model, or None. keys: what each field on the page asks for."""
     if field.wanted:
@@ -104,7 +92,7 @@ def known_answer(field, profile, keys=()):
     exact = same_question(field, profile.facts)
     if fact := exact or fact_for(field, key, profile.facts):
         if values := known_fact(field, key, fact):
-            return fill(field, values, f"Extra fact: {fact.topic}: {fact.value}", fact, None if exact else "fact")
+            return fill(field, values, fact.source_text, fact, None if exact else "fact")
         if exact:
             return None
     if (key or field.field) and mentions(f"{field.group} {field.label}", WORDS["other_person"]):
@@ -169,7 +157,7 @@ def left_to_user(field, key, profile):
         return blank(field, ONLY_YOU["ai_use"], "this_job")
     if field.kind != "textarea":
         group = next((g for g in ("secret", "signature", "consent", "this_job") if mentions(field.label, WORDS[g])), None)
-        if plain(field.label) in map(phrase, WORDS["signing_date"]):
+        if is_one_of(plain(field.label), WORDS["signing_date"]):
             group = "signature"
         if group and not (group == "consent" and field.kind not in CHOICES):
             return blank(field, ONLY_YOU[group], group)

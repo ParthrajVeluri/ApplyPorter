@@ -86,10 +86,14 @@ def found_in(term, text, least=2):
     return 0
 
 
+def best(term, texts):
+    """How well the best of these texts has a term, from 0 to 1."""
+    return max((found_in(term.text, text) for text in texts), default=0)
+
+
 def value_of(term, points, rest):
     """What a term adds: from 0 to its weight."""
-    proven = max((found_in(term.text, text) for text in points), default=0) * PROVEN
-    listed = max((found_in(term.text, text) for text in rest), default=0) * LISTED
+    proven, listed = best(term, points) * PROVEN, best(term, rest) * LISTED
     if term.skill and proven and not listed:  # a skill should be in the list too
         proven *= 0.9
     return (MUST if term.must else NICE) * max(proven, listed)
@@ -112,8 +116,7 @@ def score(terms, points, rest):
 
 def coverage(terms, points, rest):
     """Where each term stands in a resume: "proven" by a statement, only "listed", or ""."""
-    return ["proven" if any(found_in(term.text, text) for text in points) else "listed" if any(found_in(term.text, text) for text in rest) else ""
-            for term in terms]
+    return ["proven" if best(term, points) else "listed" if best(term, rest) else "" for term in terms]
 
 
 def in_order(points, terms):

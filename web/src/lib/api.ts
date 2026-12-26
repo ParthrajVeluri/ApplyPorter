@@ -1,31 +1,28 @@
 // Asks the server for the user's applications. The types come from the server: npm run types.
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { downloadBlob } from '@shared/files.js'
+import { QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import createClient, { type Middleware } from 'openapi-fetch'
 import { toast } from 'sonner'
 import type { components, paths } from './api-types'
-import { auth } from './auth'
-import { downloadBlob } from './download'
 
 export type Application = components['schemas']['Application']
 export type Status = Application['status']
 export type NewApplication = components['schemas']['NewApplication']
 export type Change = components['schemas']['ApplicationChange']
 
-const withLogin: Middleware = {
-  async onRequest({ request }) {
-    const { data } = await auth.getSession()
-    if (data.session) request.headers.set('Authorization', `Bearer ${data.session.access_token}`)
-    return request
-  },
+export const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } })
+export const SESSION = ['session'] // who is logged in, see auth.ts
+
+const problems: Middleware = {
   async onResponse({ response }) {
     if (response.ok) return
-    if (response.status === 401) await auth.signOut({ scope: 'local' }) // leads to the login page
+    if (response.status === 401) queries.setQueryData(SESSION, null) // leads to the login page
     const reply = await response.json().catch(() => null)
     throw new Error(typeof reply?.error === 'string' ? reply.error : 'Something went wrong. Please try again.')
   },
 }
-const api = createClient<paths>({ baseUrl: '/api' })
-api.use(withLogin)
+export const api = createClient<paths>({ baseUrl: '/api' })
+api.use(problems)
 
 const LIST = ['applications']
 const latestFirst = (a: Application, b: Application) =>

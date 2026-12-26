@@ -1,7 +1,9 @@
 // One tailored resume with its cover letter: check, correct, look at the pages, and save.
+import { pack } from '@shared/files.js'
 import { useQueryClient } from '@tanstack/react-query'
+import { debounce } from 'es-toolkit'
 import { FileDownIcon, RefreshCwIcon, SendIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Ats } from '@/components/documents/ats'
@@ -18,8 +20,6 @@ import { fileName, lost, rewriteLetter, save, saveFile, sendToForm, tailor, type
 import { update, usable } from '@/lib/knowledge'
 import { useProfile } from '@/lib/profile'
 
-const asBase64 = async (blob: Blob) => btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), (b) => String.fromCharCode(b)).join(''))
-
 export default function Editor({ start }: { start: Tailored }) {
   const [doc, setDoc] = useState(start)
   const [busy, setBusy] = useState(false)
@@ -31,19 +31,9 @@ export default function Editor({ start }: { start: Tailored }) {
   const change = (part: Partial<Tailored>) => setDoc((now) => ({ ...now, ...part }))
 
   // Every change is kept, shortly after the last one and when the page is left.
-  const kept = useRef(start)
-  const latest = useRef(start)
-  useEffect(() => {
-    latest.current = doc
-    const keep = () => {
-      if (kept.current === latest.current) return
-      kept.current = latest.current
-      void attempt(() => save(latest.current))
-    }
-    const timer = setTimeout(keep, 800)
-    return () => clearTimeout(timer)
-  }, [doc])
-  useEffect(() => () => { if (kept.current !== latest.current) void attempt(() => save(latest.current)) }, [])
+  const [keep] = useState(() => debounce((latest: Tailored) => void attempt(() => save(latest)), 800))
+  useEffect(() => { if (doc !== start) keep(doc) }, [doc, start, keep])
+  useEffect(() => () => keep.flush(), [keep])
 
   const run = (action: () => Promise<void>) =>
     attempt(async () => {
@@ -69,29 +59,23 @@ export default function Editor({ start }: { start: Tailored }) {
       change(await rewriteLetter(doc, why, mine, facts, usable()))
       toast.success('Your letter was written again.', { action: { label: 'Undo', onClick: () => change({ letter, sentences, cents, why: earlier }) } })
     })
-  const savePdf = () =>
+  const saveAs = (ending: 'pdf' | 'docx') =>
     run(async () => {
       const { resume, letter } = await both()
-      let where = await saveFile(fileName(doc, 'Resume', 'pdf'), resume.blob)
-      if (letter) where = await saveFile(fileName(doc, 'Cover letter', 'pdf'), letter.blob)
-      await readBack('resume.pdf', resume.blob)
-      toast.success(`Saved in ${where}.`)
-    })
-  const saveWord = () =>
-    run(async () => {
-      const { word } = await import('@/lib/documents/word') // large, and not everyone needs it
-      const { resume, letter } = await both()
-      const name = String(doc.contact.name ?? '')
-      const file = await word(resumeBlocks(doc), resume.size, doc.paper, name)
-      let where = await saveFile(fileName(doc, 'Resume', 'docx'), file)
-      if (letter) where = await saveFile(fileName(doc, 'Cover letter', 'docx'), await word(letterBlocks(doc), letter.size, doc.paper, name, true))
-      await readBack('resume.docx', file)
+      const files = [{ what: 'Resume', blocks: resumeBlocks(doc), made: resume }, ...(letter ? [{ what: 'Cover letter', blocks: letterBlocks(doc), made: letter }] : [])]
+      let where = ''
+      for (const { what, blocks, made } of files) {
+        const isLetter = made === letter
+        const blob = ending === 'pdf' ? made.blob : await (await import('@/lib/documents/word')).word(blocks, made.size, doc.paper, String(doc.contact.name ?? ''), isLetter)
+        where = await saveFile(fileName(doc, what, ending), blob)
+        if (!isLetter) await readBack(`resume.${ending}`, blob)
+      }
       toast.success(`Saved in ${where}.`)
     })
   const use = () =>
     run(async () => {
       const { resume, letter } = await both()
-      const file = async (what: string, blob: Blob) => ({ name: fileName(doc, what, 'pdf'), type: 'application/pdf', data: await asBase64(blob) })
+      const file = (what: string, blob: Blob) => pack(new File([blob], fileName(doc, what, 'pdf'), { type: 'application/pdf' }))
       const sent = await sendToForm(doc, {
         resume: await file('Resume', resume.blob),
         ...(letter && { letter: await file('Cover letter', letter.blob), letterText: doc.letter }),
@@ -109,8 +93,8 @@ export default function Editor({ start }: { start: Tailored }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" size="lg" disabled={busy} title="Make a new version for this job. This one stays." onClick={again}><RefreshCwIcon />Tailor again</Button>
-          <Button variant="outline" size="lg" disabled={busy} onClick={savePdf}><FileDownIcon />PDF</Button>
-          <Button variant="outline" size="lg" disabled={busy} onClick={saveWord}><FileDownIcon />Word</Button>
+          <Button variant="outline" size="lg" disabled={busy} onClick={() => saveAs('pdf')}><FileDownIcon />PDF</Button>
+          <Button variant="outline" size="lg" disabled={busy} onClick={() => saveAs('docx')}><FileDownIcon />Word</Button>
           <Button size="lg" disabled={busy} onClick={use}><SendIcon />Use in the form</Button>
         </div>
       </div>

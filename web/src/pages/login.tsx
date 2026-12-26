@@ -1,35 +1,25 @@
 // Log in or create an account, with Google or an email address.
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { CardPage, TextField } from '@/components/card-page'
+import { CardPage, EMAIL, EntryForm, NEW_PASSWORD } from '@/components/card-page'
 import { Button } from '@/components/ui/button'
 import { FieldSeparator } from '@/components/ui/field'
 import { auth, explain, googleIsOn } from '@/lib/auth'
 
-const email = z.email('Enter your email address.')
-const Known = z.object({ email, password: z.string().min(1, 'Enter your password.') })
-const New = z.object({ email, password: z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.') })
-
 export default function Login({ isNew = false }: { isNew?: boolean }) {
   const [sentTo, setSentTo] = useState('')
   const google = useQuery({ queryKey: ['google'], queryFn: googleIsOn, staleTime: Infinity })
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
-    resolver: zodResolver(isNew ? New : Known),
-    defaultValues: { email: '', password: '' },
-  })
 
-  const submit = handleSubmit(async (entered) => {
+  const submit = async (entered: { email: string; password: string }) => {
     const { error } = isNew ? await auth.signUp(entered) : await auth.signInWithPassword(entered)
     if (error?.code === 'email_not_confirmed') await auth.resend({ type: 'signup', email: entered.email })
-    if (error) setError('password', { message: explain(error) })
+    if (error) return explain(error)
     // The same reply for an address that is already known, so that this page does not say who has an account.
-    else if (isNew) setSentTo(entered.email)
-  })
+    if (isNew) setSentTo(entered.email)
+  }
 
   const withGoogle = async () => {
     const { error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
@@ -51,11 +41,12 @@ export default function Login({ isNew = false }: { isNew?: boolean }) {
           <FieldSeparator>or</FieldSeparator>
         </>
       )}
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <TextField id="email" type="email" label="Email" autoComplete="email" error={errors.email?.message} {...register('email')} />
-        <TextField id="password" type="password" label="Password" autoComplete={isNew ? 'new-password' : 'current-password'} error={errors.password?.message} {...register('password')} />
-        <Button type="submit" className="h-10 w-full" disabled={isSubmitting}>{isNew ? 'Create account' : 'Log in'}</Button>
-      </form>
+      <EntryForm
+        checks={{ email: EMAIL, password: isNew ? NEW_PASSWORD : z.string().min(1, 'Enter your password.') }}
+        password={{ label: 'Password', autoComplete: isNew ? 'new-password' : 'current-password' }}
+        button={isNew ? 'Create account' : 'Log in'}
+        onSave={submit}
+      />
       <div className="flex justify-between text-sm text-muted-foreground">
         {isNew
           ? <span>Have an account? <Link className="text-link hover:underline" to="/login">Log in</Link></span>

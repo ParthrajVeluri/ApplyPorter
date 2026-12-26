@@ -8,7 +8,7 @@ from conftest import ROOT
 from backend import settings
 from backend.ai import model
 from backend.ai.replies import ModelAnswers, OptionLabel, SelfIdQuestion, SelfIdQuestions
-from backend.filling import answers, self_id
+from backend.filling import self_id
 from backend.filling.answers import answer_fields
 from backend.filling.form import ASK_ONCE, Fact, Field, Profile
 from backend.filling.known_answers import file_purpose

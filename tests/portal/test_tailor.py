@@ -9,12 +9,12 @@ from functools import cache
 from pathlib import Path
 
 import pytest
-from browser.test_extension import browser, open_panel, show_tab  # noqa: F401  (a fixture)
+from extension import open_panel, show_tab
 from fontTools.merge import Merger
 from fontTools.ttLib import TTFont
 from playwright.sync_api import expect
-from portal.conftest import PASSWORD, ROOT, new_user
-from portal.test_portal import chromium, log_in, page  # noqa: F401  (fixtures)
+from portal.conftest import PASSWORD, ROOT, ask, log_in, new_user
+from portal.test_panel import come_back, tell_server
 from portal.test_profile import FOLDER, NAMES, PICKER, RESUME, WRITE
 
 from backend.ai import model
@@ -62,13 +62,15 @@ def ai(monkeypatch):
     return sent
 
 
-def test_from_the_job_to_the_form(browser, portal, ai, monkeypatch):  # noqa: F811
+def test_from_the_job_to_the_form(browser, portal, ai, monkeypatch):
     monkeypatch.setitem(settings()["server"], "login", "yes")
     email, _ = new_user()
     form, panel = open_panel(browser, browser.site)
-    panel.fill("#email", email)
-    panel.fill("#password", PASSWORD)
-    panel.click("#log-in")
+    session = ask("token?grant_type=password", {"email": email, "password": PASSWORD}).json()
+    tell_server(browser, session)
+    come_back(panel)
+    expect(panel.locator("#login")).to_be_hidden()
+    panel.wait_for_timeout(500)
     show_tab(panel, "fill")
     expect(panel.locator("#tailor")).to_be_visible()
     panel.evaluate("""async (resume) => { const { profile } = await import('/panel/storage.js');
@@ -82,6 +84,9 @@ def test_from_the_job_to_the_form(browser, portal, ai, monkeypatch):  # noqa: F8
     with browser.expect_page() as opened:
         panel.click("#tailor")
     portal_page = opened.value
+    expect(portal_page.get_by_text("To tailor your resume, the portal needs it")).to_be_visible()  # one login for both
+    portal_page.evaluate("fetch('/api/session', { method: 'DELETE' })")
+    portal_page.reload()
     portal_page.get_by_label("Email").fill(email)  # the job is still there after the login
     portal_page.get_by_label("Password").fill(PASSWORD)
     portal_page.get_by_role("button", name="Log in").click()
@@ -188,7 +193,7 @@ CASES["older"]["entries"][0]["section"] = "Additional Experience"
 
 
 @pytest.fixture
-def show(page):  # noqa: F811
+def show(page):
     """Opens a tailored resume that is saved in the folder."""
     email, _ = new_user()
     page.add_init_script(PICKER)
@@ -205,7 +210,7 @@ def show(page):  # noqa: F811
     return open_document
 
 
-def save(page, button, folder, count=1):  # noqa: F811
+def save(page, button, folder, count=1):
     """Clicks PDF or Word, waits for that many files, and copies them out of the browser. [path]"""
     import base64
     ending = {"PDF": ".pdf", "Word": ".docx"}[button]
@@ -258,7 +263,7 @@ def bottom_of_lines(pdf):
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_files(page, show, tmp_path, case):  # noqa: F811
+def test_files(page, show, tmp_path, case):
     doc = CASES[case]
     show(doc)
     expect(page.get_by_text("The PDF cannot show these letters")).to_have_count(0)
@@ -278,12 +283,12 @@ def test_files(page, show, tmp_path, case):  # noqa: F811
     expect(page.get_by_text("A program that read the saved file back did not find")).to_have_count(0)  # the server read both
 
 
-def test_letters_without_a_font_are_named(page, show):  # noqa: F811
+def test_letters_without_a_font_are_named(page, show):
     show(document("Test 测 Person"))
     expect(page.get_by_text("The PDF cannot show these letters: 测.")).to_be_visible()
 
 
-def test_the_page_is_filled(page, show, tmp_path):  # noqa: F811
+def test_the_page_is_filled(page, show, tmp_path):
     show(document(jobs=5, statements=12, text="Drove passengers safely through the city and kept to the timetable in all weathers, " * 2))
     expect(page.get_by_text("Your resume is longer than one page.")).to_be_visible()
     page.get_by_role("button", name="Fit it on one page").click()
@@ -299,7 +304,7 @@ def test_the_page_is_filled(page, show, tmp_path):  # noqa: F811
         assert 842 - 62 < bottom_of_lines(path)[-1] < 842 - (34 if path == pdf else 24), f"the page is not full: {path}"
 
 
-def test_a_short_page_can_be_filled(page, show):  # noqa: F811
+def test_a_short_page_can_be_filled(page, show):
     doc = document()
     doc["entries"][0]["points"] += [point("Trained new drivers", 5, on=False), point("Planned routes", 4, on=False, unsure=True)]
     show(doc)
@@ -309,7 +314,7 @@ def test_a_short_page_can_be_filled(page, show):  # noqa: F811
     expect(page.get_by_text("1 more statement, not used")).to_be_visible()  # only the user can say where it belongs
 
 
-def test_edits_are_kept(page, show):  # noqa: F811
+def test_edits_are_kept(page, show):
     show(document(terms=[{"text": "timetables", "must": True, "skill": False, "state": "shown", "lines": [], "sources": [], "before": False}]))
     page.get_by_label("Statement 1").fill("My own timetables")
     expect(page.get_by_role("tab", name="Match 1/1")).to_be_visible()
@@ -330,7 +335,7 @@ def test_edits_are_kept(page, show):  # noqa: F811
     expect(page.get_by_text("Save the PDF and attach it yourself")).to_be_visible(timeout=20_000)
 
 
-def test_older_documents_are_left_alone(page, show):  # noqa: F811
+def test_older_documents_are_left_alone(page, show):
     show(document())
     page.evaluate(WRITE.replace(FOLDER, f"(await {FOLDER}).getDirectoryHandle('documents', {{ create: true }})"), ["Old.json", '{"resume": {}, "lines": []}'])
     page.goto("/tailor?open=Old")
@@ -342,13 +347,13 @@ def test_older_documents_are_left_alone(page, show):  # noqa: F811
 # ---------- The knowledge base ----------
 
 
-def choose(page, name, text):  # noqa: F811
+def choose(page, name, text):
     """Adds a reference file."""
     page.locator("input[type=file][multiple]").set_input_files({"name": name, "mimeType": "text/plain", "buffer": text.encode()})
     expect(page.get_by_role("list", name="Reference files")).to_contain_text(name)
 
 
-def test_knowledge_base(page, show, ai):  # noqa: F811
+def test_knowledge_base(page, show, ai):
     page.goto("/profile?show=reference")
     choose(page, "work.txt", "Repair workshop\nRepaired 30 bicycles each month from 2028 to 2029.\nPassword: Secret-marker")
     choose(page, "broken.pdf", "this is not a PDF")
@@ -385,7 +390,7 @@ def test_knowledge_base(page, show, ai):  # noqa: F811
     expect(page.get_by_role("region", name="Knowledge base")).to_have_count(0, timeout=20_000)
 
 
-def test_knowledge_base_without_a_folder(page, ai):  # noqa: F811
+def test_knowledge_base_without_a_folder(page, ai):
     email, _ = new_user()
     page.add_init_script(PICKER)
     log_in(page, email)

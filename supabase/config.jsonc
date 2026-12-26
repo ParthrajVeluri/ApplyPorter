@@ -23,8 +23,8 @@
 
   "auth": {
     "site_url": "http://localhost:5173",
-    // The portal, and the extension's own address for the login with Google.
-    "additional_redirect_urls": ["http://localhost:5173/**", "https://gmoaihgocnjhjfkmnlhehogfiinihlla.chromiumapp.org/"],
+    // The portal, for the links in emails and the login with Google.
+    "additional_redirect_urls": ["http://localhost:5173/**"],
     "minimum_password_length": 8,
     "rate_limit": {
       // High, because the tests create many accounts. On a real server, set all three to 30.

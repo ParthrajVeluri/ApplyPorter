@@ -1,6 +1,5 @@
 """The model layer with fake replies; nothing is sent to OpenAI or Ollama."""
 import base64
-import io
 import json
 from types import SimpleNamespace as Reply
 
@@ -14,6 +13,7 @@ from backend import settings
 from backend.accounts import login
 from backend.ai import costs, model
 from backend.ai.costs import LimitReached, asking, estimate, spending
+from backend.ai.model import httpx as web  # not the one that OpenAI's library uses
 from backend.ai.replies import Draft, Drafts, ModelAnswers, SelfIdQuestions
 from backend.drafting.drafts import draft_answers
 from backend.filling.answers import answer_fields
@@ -193,14 +193,32 @@ def test_ollama(config, monkeypatch):
     config("[model]\nprovider = ollama\n[ollama]\nmodel = small")
     sent = []
 
-    def urlopen(request, timeout):
-        sent.append(json.loads(request.data))
-        return io.BytesIO(json.dumps({"done_reason": "stop", "message": {"content": '{"questions": []}'}}).encode())
-    monkeypatch.setattr(model.urllib.request, "urlopen", urlopen)
+    def post(url, json, timeout):
+        sent.append(json)
+        return web.Response(200, request=web.Request("POST", url), json={
+            "done_reason": "stop", "message": {"content": '{"questions": []}'}})
+    monkeypatch.setattr(model.httpx, "post", post)
     with spending() as spent:
         model.chat("task", "data", SelfIdQuestions, 50, shared=("rules", "resume"))
     assert sent[0]["model"] == "small" and spent.calls == 0
     assert sent[0]["messages"][0]["content"].startswith("rules\n\nresume\n\ntask")
+
+
+@pytest.mark.parametrize("reply, detail", [
+    (web.ConnectError("refused"), "cannot reach Ollama"), (web.ReadTimeout("slow"), "cannot reach Ollama"),
+    (404, "error 404"), ({"done_reason": "length"}, "cut off")])
+def test_problems_with_ollama(config, monkeypatch, reply, detail):
+    config("[model]\nprovider = ollama")
+
+    def post(url, **_):
+        if isinstance(reply, Exception):
+            raise reply
+        return web.Response(reply if isinstance(reply, int) else 200, json=reply, request=web.Request("POST", url))
+    monkeypatch.setattr(model.httpx, "post", post)
+    with pytest.raises(AppError, match=detail):
+        model.chat("task", "data", SelfIdQuestions, 50)
+    with pytest.raises(AssertionError, match="real model"):  # and on_gpu() cannot get past the block of the tests
+        model.on_gpu()
 
 
 def test_health_says_who_gets_the_data(config):

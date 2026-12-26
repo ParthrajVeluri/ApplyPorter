@@ -44,6 +44,16 @@ def fits_question(facts, questions):
     return [[len(asked & k) / len(k | {""}) for k in known] for asked in (set(words(q)) for q in questions)]
 
 
+def within(items, order, size, left):
+    """As many items as fit into a limit, taken in this order of their positions. They stay in their own order."""
+    chosen = set()
+    for i in order:
+        if i not in chosen and size(items[i]) <= left:
+            chosen.add(i)
+            left -= size(items[i])
+    return [items[i] for i in sorted(chosen)]
+
+
 ENOUGH = 0.2  # a fact that fits less well than this does not help
 
 
@@ -60,9 +70,4 @@ def relevant(facts, questions):
                          enumerate(zip(row, facts)) if score >= ENOUGH), reverse=True)
         # The best fact of every question comes before the second best of any.
         turns += [(turn, -score, i) for turn, (score, i) in enumerate(ranked[:20])]
-    chosen = set()
-    for _, _, i in sorted(turns):
-        if i not in chosen and tokens(facts[i]) <= left:
-            chosen.add(i)
-            left -= tokens(facts[i])
-    return [facts[i] for i in sorted(chosen)]
+    return within(facts, [i for _, _, i in sorted(turns)], tokens, left)

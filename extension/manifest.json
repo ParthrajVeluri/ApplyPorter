@@ -5,7 +5,7 @@
   "description": "Fills in job applications from your resume when you click. You review and submit.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAhGA8aParjUCVy07ToVkHki8eBXtwMubdO/523rRiqtIy0TZg0LLVxtdInC68FXQfKe9vZ6JEqlejumhRxsMja+lL/kYKZ8VXi3ID6YZIaC6mm/RoTwQlggQP3Vt7TctqrFfaCBdZXr4tVNrOC5ODrYx/9T+otsWK3YstPiSvd1WfYg+bAQty5ra4Wy9r/28jKIrW8mbPmIPhjYFmcaM0NnlzXZ1/Z17PH48F2hHVAdXnUbs+F6+xl2YVENlaqD5A9qLNAuoNOhWv5sIuLvsN52J3VZXujQuM4IejTnKI8sWxdIM/VjDXrXceMnFgJhYBOAyNy5/+UPGIVLTyNWDflQIDAQAB",
   "minimum_chrome_version": "123",
-  "permissions": ["activeTab", "scripting", "sidePanel", "storage", "identity"],
+  "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
   "externally_connectable": { "matches": ["http://localhost/*"] },
   "host_permissions": ["http://localhost:8000/*"],
   "optional_host_permissions": ["https://*/*"],

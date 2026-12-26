@@ -88,10 +88,7 @@ def spending(**page):
 def asking(questions=0, drafts=0):
     """Raise the limit of the page for what the model gets inside the with block. If the call
     was not made, the limit goes back."""
-    total = _spending.get()
-    if total is None:
-        yield
-        return
+    total = current()
     total.questions += questions
     total.drafts += drafts
     calls = total.calls
@@ -105,8 +102,8 @@ def asking(questions=0, drafts=0):
 
 
 def current():
-    """The Spending of the request that is being answered, or None."""
-    return _spending.get()
+    """The Spending of the request that is being answered. Outside of one, nothing is counted or limited."""
+    return _spending.get() or Spending(pages=True)
 
 
 # ---------- Prices ----------
@@ -118,8 +115,7 @@ def prices(tier):
 
 def reuses():
     """Whether OpenAI should keep the profile. That costs extra, so only if more pages follow."""
-    total = _spending.get()
-    return settings()["openai"]["cache"] != "off" and (total is None or total.pages)
+    return settings()["openai"]["cache"] != "off" and current().pages
 
 
 def estimate(task, data, answer_type, shared):
@@ -142,10 +138,10 @@ def estimate(task, data, answer_type, shared):
 
 def allowed_output(text_cost, out_price, output):
     """How many tokens the answer may take with the money that is left, at most output."""
-    total = _spending.get()
-    if total is None or total.left is None:
+    left = current().left
+    if left is None:
         return output
-    allowed = int((total.left - text_cost) / out_price)
+    allowed = int((left - text_cost) / out_price)
     if allowed < max(LIKELY * output, 16):
         raise LimitReached("This would cost more than the limit for this page (see max_cents in "
                            "applyporter.config).")
@@ -156,25 +152,21 @@ def allowed_output(text_cost, out_price, output):
 def reserved(text_cost, out_price, output):
     """Set aside the most that a call can cost while it runs, so that calls at the same time stay within
     the limit together. Gives the tokens that the answer may take."""
-    total = _spending.get()
+    total = current()
     with _counting:
         output = allowed_output(text_cost, out_price, output)
         most = text_cost + output * out_price
-        if total:
-            total.held += most
+        total.held += most
     try:
         yield output
     finally:
-        if total:
-            with _counting:
-                total.held -= most
+        with _counting:
+            total.held -= most
 
 
 def count(usage, price):
     """Add a finished call to the Spending of the request."""
-    total = _spending.get()
-    if total is None:
-        return
+    total = current()
     details = usage.input_tokens_details
     reused = getattr(details, "cached_tokens", 0) or 0
     saved = getattr(details, "cache_write_tokens", 0) or 0

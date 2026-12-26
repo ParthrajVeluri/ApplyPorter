@@ -1,9 +1,8 @@
 // Tailored resumes and cover letters: where they come from, and where they are kept. They are in the
 // folder "documents" of the user's folder, or in this tab. Never on our server.
-import { disk, pack, toText } from '@shared/files.js'
+import { disk, downloadBlob, pack, toText } from '@shared/files.js'
 import filenamify from 'filenamify'
 import { askServer } from '@/lib/api'
-import { downloadBlob } from '@/lib/download'
 import type { Entry, Fact, Resume } from '@/lib/profile'
 import { session } from '@/lib/session'
 
@@ -146,11 +145,7 @@ const place = (): Promise<FileSystemDirectoryHandle> => disk.folder.getDirectory
 
 const kept = async (): Promise<Record<string, Tailored>> => (await session.get('documents')).documents ?? {}
 
-async function write(name: string, content: Blob | string) {
-  const writer = await (await (await place()).getFileHandle(name, { create: true })).createWritable()
-  await writer.write(content)
-  await writer.close()
-}
+const write = async (name: string, content: Blob | string) => disk.write(name, content, await place())
 
 /** The names of all tailored resumes, the latest first. */
 export async function list(): Promise<{ name: string; changed: number }[]> {

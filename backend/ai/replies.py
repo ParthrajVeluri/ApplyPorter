@@ -177,25 +177,23 @@ class ModelAnswers(BaseModel):
         """The draft for a field, "" if the profile has nothing for one, or None if it was not written."""
         return next((d.text for d in self.drafts if d.id.strip() == field_id), None)
 
+    def countries(self, field_id):
+        """[country asked about, country in the profile] for a field about the right to work, once for each time that
+        the model lists it."""
+        return [found for number, *found in (p.split("|") for p in self.work_permission) if number.strip() == field_id]
+
     def country(self, field_id):
         """The country that a field about the right to work asks about, "" if it is not known, or
         None for another field."""
-        for number, _, countries in (p.partition("|") for p in self.work_permission):
-            if number.strip() == field_id:
-                country = countries.partition("|")[0].strip()
-                return "" if words(country) in NO_COUNTRY else country
+        for asked, *_ in ([*found, ""] for found in self.countries(field_id)):
+            return "" if words(asked) in NO_COUNTRY else asked.strip()
         return None
 
     def wrong_country(self, field_id):
         """Whether a field is about the right to work, but the profile speaks of another country.
         A permit for one country says nothing about another, which the model tends to overlook."""
-        for permission in self.work_permission:
-            number, *countries = permission.split("|")
-            if number.strip() == field_id:
-                if len(countries) != 2 or phrase(countries[0]) != phrase(countries[1]) or (
-                        words(countries[0]) in NO_COUNTRY):
-                    return True
-        return False
+        return any(len(found) != 2 or phrase(found[0]) != phrase(found[1]) or words(found[0]) in NO_COUNTRY
+                   for found in self.countries(field_id))
 
     def proposal(self, field_id):
         """The cited lines and the answers for a field. A field with several answers has

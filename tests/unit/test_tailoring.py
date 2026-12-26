@@ -5,7 +5,6 @@ from backend.ai import costs, model
 from backend.ai.costs import LimitReached
 from backend.ai.prompts import LETTER_PROMPT, TERMS_PROMPT
 from backend.ai.replies import JobPlan, JobTerms, Letter, Repaired, Written
-from backend.filling.answers import answer_fields
 from backend.filling.form import Fact, Field, Profile
 from backend.filling.known_answers import asks_for_letter
 from backend.knowledge.join import Joined

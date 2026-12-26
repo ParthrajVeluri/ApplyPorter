@@ -5,7 +5,7 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
-from test_model import KEY, answer, config, openai_says  # noqa: F401  (fixtures)
+from test_model import answer, config, openai_says  # noqa: F401  (fixtures)
 
 import server
 from backend.settings import in_dev_mode, settings

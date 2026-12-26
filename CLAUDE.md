@@ -49,9 +49,10 @@ See [docs/ai-and-costs.md](docs/ai-and-costs.md).
 - A browser extension is needed to fill in forms on other companies' sites. It fills in the forms; Playwright is only for tests.
 - **Keep decisions in Python.** The extension reads, asks and enters.
 - **Hosting: serverless, processor only, no GPU.** Every server feature must work without a GPU, start quickly, and not rely on memory or disk between requests. No background work after a reply. Large libraries and models need a measured reason. Reading resumes needs command-line tools, so the host must allow containers.
-- **Portal:** React, TypeScript, Vite, Tailwind and shadcn/ui in `web/`. See [docs/portal.md](docs/portal.md).
+- **Portal:** React, TypeScript, Vite, Tailwind and shadcn/ui in `web/`. See [docs/portal.md](docs/portal.md). The views of the extension's panel are in `web/src/panel/` and use the same components; after a change there, run `npm --prefix web run extension`. The scripts in `extension/` stay plain JavaScript without npm packages.
 - **Login and database: Supabase.** Only login info, applications (company, job title, link, date applied, status, who added it, when the status changed) and later usage per user. Row level security: each user reaches only their own rows, and `database()` uses the user's own login. Never resumes, facts, answers, drafts, job descriptions, or numbers calculated from them. Its secret key is not used; if it ever is, it stays on the server.
 - **An application is added only after a click.** ApplyPorter cannot know whether the user submitted.
+- **One login, in the portal.** Our server keeps it in cookies that no script can read; the extension only asks who is logged in. Tokens are never logged or put in a reply.
 - **Do not put the server online before limits per user exist.** The login is there.
 - No MCP server: no AI app is involved in filling forms.
 - **Application status:** the user changes it in the portal. Later, optional and off by default: reading their email for updates, with the narrowest access, storing only the status, and with a way to turn it off.

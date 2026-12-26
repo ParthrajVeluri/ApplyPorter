@@ -3,18 +3,14 @@ support stays blank.
 """
 from datetime import datetime
 
-from backend.filling.form import Answer, ASK_ONCE, CHOICES, OTHER_COUNTRY, UNKNOWN, WRITTEN
-from backend.filling.simple_fields import same_text
+from backend.filling.form import Answer, ASK_ONCE, blank, CHOICES, OTHER_COUNTRY, UNKNOWN, WRITTEN
 from backend.language.dates import date_in
 from backend.language.labels import LABELS
 from backend.language.places import countries_in
-from backend.language.text import phrase, words
+from backend.language.text import is_one_of, phrase, squeeze, words
 from backend.profile.profile_lines import cited, describe
 
-
-def squeeze(text):
-    """A text without spaces and punctuation."""
-    return "".join(words(text))
+DATES = {"date": "%Y-%m-%d", "month": "%Y-%m", "year": "%Y"}  # how the page wants them
 
 
 def written_in(answer, texts):
@@ -28,9 +24,8 @@ def written_in(answer, texts):
 
 def match_option(answer, options):
     """The option with this text, or the only one that contains it."""
-    same = [option for option in options if phrase(option) == phrase(answer)]
-    if same:
-        return same[0]
+    if same := next((option for option in options if phrase(option) == phrase(answer)), None):
+        return same
     near = [option for option in options if words(answer) and phrase(answer) in phrase(option)]
     return near[0] if len(near) == 1 else None
 
@@ -40,22 +35,13 @@ def fits(value, field):
     if field.max_length and len(value) > field.max_length:
         return False
     try:
-        if field.kind == "date":
-            datetime.strptime(value, "%Y-%m-%d")
-        elif field.kind == "month":
-            datetime.strptime(value, "%Y-%m")
-        elif field.kind == "year":
-            datetime.strptime(value, "%Y")
+        if field.kind in DATES:
+            datetime.strptime(value, DATES[field.kind])
         elif field.kind == "number":
             float(value)
     except ValueError:
         return False
     return True
-
-
-def blank(field, reason):
-    """No answer, with the reason that the user reads."""
-    return Answer(id=field.id, status="blank", reason=reason)
 
 
 def check_answer(field, category, references, values, lines):
@@ -108,7 +94,7 @@ def check_choice(field, values, texts, named):
         return values, "More than one option seemed to fit" if len(values) > 1 else ""
     # Such as languages or skills: only those that a line names.
     plainly = LABELS["yes"] + LABELS["no"]
-    values = [v for v in values if any(same_text(v, y) for y in plainly) or
+    values = [v for v in values if is_one_of(v, plainly) or
               phrase(v) in phrase(named) or {w for w in words(v) if len(w) > 2} & set(words(named))]
     return values, "" if values else "The proposed answer is not in your resume or extra facts"
 

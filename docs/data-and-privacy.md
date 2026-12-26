@@ -8,8 +8,7 @@
 | Which folder it is, and the name of the resume file | Chrome's database (IndexedDB). It is kept for each user id, also after a logout, and shown to that user only |
 | "Learn from my answers", "Prefer not to answer", the last known mode | Chrome's settings for the extension |
 | A job description that the user saved or tailored a resume for, the documents to attach to a form, and costs in dev mode | The browser, until Chrome closes (extension) or the tab closes (portal) |
-| The login of the panel | Chrome's storage for the extension, until the user logs out |
-| The login of the portal | The browser's storage for the portal, until the user logs out |
+| The login of the portal and the extension | Two cookies in the browser, until the user logs out |
 | Email address and password (as a hash) | Supabase |
 | Applications: company, job title, link, date, status, who added it, and when the status changed | Supabase |
 | On our own server | Nothing. Uploaded files are deleted right after reading. Logs have addresses and places in the code only |

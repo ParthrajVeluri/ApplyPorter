@@ -73,11 +73,8 @@ function Making({ job }: { job: Job }) {
     },
   })
   const asked = useRef(false) // it costs money, so never twice by itself
-  useEffect(() => {
-    if (asked.current || waiting) return
-    asked.current = true
-    make.mutate(false)
-  }, [make, waiting])
+  const begin = (first: boolean) => { asked.current = true; make.mutate(first) }
+  useEffect(() => { if (!asked.current && !waiting) begin(false) })
   return (
     <section className="mb-8 rounded-xl border p-5" role="status">
       <h2 className="font-medium wrap-anywhere">{[job.title, job.company].filter(Boolean).join(', ') || 'This job'}</h2>
@@ -87,11 +84,11 @@ function Making({ job }: { job: Job }) {
       <p className="mt-1 text-sm text-muted-foreground">Your resume, the parts of your facts and knowledge base that fit, and the job description are sent to OpenAI. Private facts are not. <Link to="/settings" className="text-link hover:underline">Where your data goes</Link></p>
       {make.isIdle && waiting && (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => { asked.current = true; make.mutate(true) }}>Read them, then tailor</Button>
-          <Button variant="outline" onClick={() => { asked.current = true; make.mutate(false) }}>Tailor without them</Button>
+          <Button onClick={() => begin(true)}>Read them, then tailor</Button>
+          <Button variant="outline" onClick={() => begin(false)}>Tailor without them</Button>
         </div>
       )}
-      {make.isError && <Button className="mt-4" onClick={() => make.mutate(false)}>Try again</Button>}
+      {make.isError && <Button className="mt-4" onClick={() => begin(false)}>Try again</Button>}
     </section>
   )
 }

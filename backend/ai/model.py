@@ -5,10 +5,9 @@ Never log what goes in or comes out, and never put the API key in an error messa
 """
 import json
 import os
-import urllib.error
-import urllib.request
 from functools import cache
 
+import httpx
 import openai
 from dotenv import dotenv_values
 from openai.lib._pydantic import to_strict_json_schema
@@ -107,8 +106,7 @@ def text_of(response, answer_type):
     if response.status == "incomplete" and getattr(answer_type, "cut_off_ok", False):
         return complete_parts(response.output_text, answer_type)
     if response.status != "completed":
-        total = costs.current()
-        if total and total.limit is not None:  # the caller tries a smaller part, if there is money
+        if costs.current().limit is not None:  # the caller tries a smaller part, if there is money
             raise LimitReached("The answer was longer than the limit for this page allows.")
         raise AppError("OpenAI's answer was cut off. Please try again.")
     parts = [part for item in response.output if item.type == "message" for part in item.content]
@@ -128,27 +126,28 @@ def complete_parts(text, answer_type):
 def explain(err):
     """The AppError for a problem at OpenAI. OpenAI's own text can hold part of the key, so it is
     never used."""
-    if isinstance(err, openai.AuthenticationError):
-        return AppError(UNAVAILABLE, "OpenAI did not accept the key. Check OPENAI_API_KEY in the .env file.")
-    if isinstance(err, openai.RateLimitError):
-        if err.code == "insufficient_quota":
-            return AppError(UNAVAILABLE, "Your OpenAI account has no credit left. Add some at platform.openai.com.")
-        busy = "The AI is busy right now. Please try again in a minute."
-        if settings()["openai"]["flex"] == "yes":
-            return AppError(busy, "OpenAI has no room for low-priced requests right now. Try again in a minute, or "
-                                  "set flex = no in applyporter.config, which doubles the cost.")
-        return AppError(busy, "OpenAI is limiting how fast requests may come. Wait a minute and try again.")
-    if isinstance(err, (openai.NotFoundError, openai.PermissionDeniedError)):
-        return AppError(UNAVAILABLE, f"Your OpenAI account cannot use {OPENAI_MODEL}. Check its access at "
-                                     "platform.openai.com.")
-    if isinstance(err, openai.APITimeoutError):
-        return AppError("OpenAI took too long to answer. Please try again.")
-    if isinstance(err, openai.APIConnectionError):
-        return AppError(UNAVAILABLE, "Cannot reach OpenAI. Check the internet connection.")
-    if isinstance(err, openai.APIStatusError):
-        return AppError(UNAVAILABLE, f"OpenAI could not handle the request (error {err.status_code}, "
-                                     f"{err.code or 'no code'}).")
-    return AppError(UNAVAILABLE, "Something went wrong while asking OpenAI.")
+    message = UNAVAILABLE
+    match err:
+        case openai.AuthenticationError():
+            detail = "OpenAI did not accept the key. Check OPENAI_API_KEY in the .env file."
+        case openai.RateLimitError(code="insufficient_quota"):
+            detail = "Your OpenAI account has no credit left. Add some at platform.openai.com."
+        case openai.RateLimitError():
+            message = "The AI is busy right now. Please try again in a minute."
+            detail = ("OpenAI has no room for low-priced requests right now. Try again in a minute, or set flex = no in "
+                      "applyporter.config, which doubles the cost." if settings()["openai"]["flex"] == "yes" else
+                      "OpenAI is limiting how fast requests may come. Wait a minute and try again.")
+        case openai.NotFoundError() | openai.PermissionDeniedError():
+            detail = f"Your OpenAI account cannot use {OPENAI_MODEL}. Check its access at platform.openai.com."
+        case openai.APITimeoutError():
+            message = detail = "OpenAI took too long to answer. Please try again."
+        case openai.APIConnectionError():
+            detail = "Cannot reach OpenAI. Check the internet connection."
+        case openai.APIStatusError():
+            detail = f"OpenAI could not handle the request (error {err.status_code}, {err.code or 'no code'})."
+        case _:
+            detail = "Something went wrong while asking OpenAI."
+    return AppError(message, detail)
 
 
 # ---------- Ollama ----------
@@ -170,14 +169,11 @@ def ask_ollama(task, data, answer_type, output, shared):
         "think": False,  # otherwise reasoning models spend the whole budget thinking
         "options": {"temperature": 0, "num_ctx": max(num_ctx, OLLAMA_CONTEXT), "num_predict": output},
     }
-    request = urllib.request.Request(f"{OLLAMA_URL}/api/chat", json.dumps(body).encode(),
-                                     {"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=1800) as response:
-            reply = json.load(response)
-    except urllib.error.HTTPError as err:
-        raise AppError(UNAVAILABLE, f"Ollama could not answer (error {err.code}). Is {model} installed?")
-    except (urllib.error.URLError, TimeoutError) as err:
+        reply = httpx.post(f"{OLLAMA_URL}/api/chat", json=body, timeout=1800).raise_for_status().json()
+    except httpx.HTTPStatusError as err:
+        raise AppError(UNAVAILABLE, f"Ollama could not answer (error {err.response.status_code}). Is {model} installed?")
+    except httpx.HTTPError as err:
         raise AppError(UNAVAILABLE, f"cannot reach Ollama at {OLLAMA_URL} ({err}); is it running?")
     if reply.get("done_reason") != "stop":
         raise AppError("The answer was cut off. Please try again.", "the model's answer was cut off; try another model")
@@ -189,8 +185,7 @@ def on_gpu():
     if provider() != "ollama":
         return None
     try:
-        with urllib.request.urlopen(f"{OLLAMA_URL}/api/ps", timeout=3) as response:
-            loaded = json.load(response)["models"]
+        loaded = httpx.get(f"{OLLAMA_URL}/api/ps", timeout=3).raise_for_status().json()["models"]
         return next((m["size_vram"] / m["size"] for m in loaded if m["name"] == model_name()), None)
-    except (OSError, ValueError, KeyError):
+    except (httpx.HTTPError, ValueError, KeyError):
         return None

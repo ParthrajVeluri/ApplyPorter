@@ -2,9 +2,9 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { useController, useFieldArray, useForm, useWatch, type Control, type FieldValues } from 'react-hook-form'
-import { useBlocker } from 'react-router'
+import { useBeforeUnload, useBlocker } from 'react-router'
 import { toast } from 'sonner'
-import { Ask } from '@/components/profile/parts'
+import { Ask } from '@/components/ask'
 import { blank, CONTACT, isBlank, SECTIONS, type Part } from '@/components/profile/sections'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
@@ -21,13 +21,11 @@ export function ResumeEditor({ resume, onDirty }: { resume: Resume; onDirty: (di
   const [round, setRound] = useState(0) // rises when changes are discarded, to show the old texts again
   const blocker = useBlocker(({ currentLocation, nextLocation }) => isDirty && currentLocation.pathname !== nextLocation.pathname)
 
+  useBeforeUnload((event) => { if (isDirty) event.preventDefault() })
   useEffect(() => {
     onDirty(isDirty)
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
-    if (isDirty) window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
+    return () => onDirty(false)
   }, [isDirty, onDirty])
-  useEffect(() => () => onDirty(false), [onDirty])
 
   const save = handleSubmit((values) =>
     attempt(async () => {

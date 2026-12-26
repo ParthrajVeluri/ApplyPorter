@@ -56,18 +56,13 @@ def regions(text):
 def place_parts(location):
     """{city, region, country} of a location as written, as far as that is certain."""
     parts = [p.strip() for p in (location or "").split(",") if p.strip()]
-    if not 2 <= len(parts) <= 3:
-        return {}
-    found = {"city": parts[0]}
-    last = parts[-1]
-    if (len(last) > 2 or last in ("US", "UK")) and phrase(last) in country_codes():
-        found["country"] = last
-        if len(parts) == 3:
-            found["region"] = parts[1]
-    elif len(parts) == 2:  # "CA" can be California or Canada, so only the region is noted
-        if not regions(last):
-            return {}
-        found["region"] = last
-    else:
-        return {}
-    return found
+    last = parts[-1] if parts else ""
+    names_country = (len(last) > 2 or last in ("US", "UK")) and phrase(last) in country_codes()
+    match parts:
+        case [city, country] if names_country:
+            return {"city": city, "country": country}
+        case [city, region, country] if names_country:
+            return {"city": city, "region": region, "country": country}
+        case [city, region] if regions(region):  # "CA" can be California or Canada, so only the region is noted
+            return {"city": city, "region": region}
+    return {}

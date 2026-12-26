@@ -3,15 +3,15 @@ import { useMutation } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
+import { Ask } from '@/components/ask'
 import { Button } from '@/components/ui/button'
 import { deleteAccount, exportFile } from '@/lib/api'
-import { auth, explain, useSession } from '@/lib/auth'
+import { auth, explain, logOut, useSession } from '@/lib/auth'
 
 const say = (error: Error) => void toast.error(error.message)
 
 export default function Settings() {
-  const email = useSession()?.user.email ?? ''
+  const email = useSession()?.email ?? ''
   const password = useMutation({
     mutationFn: async () => {
       const { error } = await auth.resetPasswordForEmail(email)
@@ -25,7 +25,7 @@ export default function Settings() {
     mutationFn: async () => {
       await deleteAccount()
       await (await import('@/lib/profile')).forget(true)
-      await auth.signOut({ scope: 'local' })
+      await logOut()
     },
     onSuccess: () => toast.success('Your account was deleted.'),
     onError: say,
@@ -47,19 +47,15 @@ export default function Settings() {
           text="We keep your login, and the company, job title, link, date and status of each application. Your resume, facts and answers are not stored on our server. When your resume is read or a form is filled in, that text passes through our server to OpenAI. OpenAI does not train on it unless we opt in, may keep it for up to 30 days to check for abuse, and may keep an encrypted form of your profile for up to 24 hours. Private facts are not sent to OpenAI."
         />
         <Row title="Delete account" text="Deletes your login and all applications for good. Files on your device stay.">
-          <AlertDialog>
-            <AlertDialogTrigger asChild><Button variant="destructive">Delete account</Button></AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-                <AlertDialogDescription>All your applications will be gone for good, and your profile is removed from this browser. Export them first if you want a copy. Files in your folder stay.</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep my account</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => remove.mutate()}>Delete everything</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <Ask
+            trigger={<Button variant="destructive">Delete account</Button>}
+            title="Delete your account?"
+            text="All your applications will be gone for good, and your profile is removed from this browser. Export them first if you want a copy. Files in your folder stay."
+            no="Keep my account"
+            yes="Delete everything"
+            danger
+            onYes={() => remove.mutate()}
+          />
         </Row>
       </div>
     </div>
