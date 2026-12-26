@@ -287,7 +287,7 @@ def test_a_cut_off_reply_is_used_up_to_the_cut(openai_says):
 
 def test_the_server_counts_what_a_form_cost_before(config, monkeypatch):
     limits = []
-    monkeypatch.setattr(server, "answer_fields", lambda *_: limits.append(costs._spending.get().left) or [])
+    monkeypatch.setattr(server, "answer_fields", lambda *_, **__: limits.append(costs._spending.get().left) or [])
     with TestClient(server.app, base_url="http://localhost") as client:
         for page in ({}, {"before": 0.0002}, {"before": 0.0002, "questions": 5, "drafts": 1}):
             reply = client.post("/answers", json={"profile": {"resume": {}}, "fields": [], "page": page},

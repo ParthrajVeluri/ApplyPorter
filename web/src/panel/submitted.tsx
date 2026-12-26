@@ -5,13 +5,14 @@ import { mapValues } from 'es-toolkit'
 import type { FormEvent } from 'react'
 import { TextField } from '@/components/text-field'
 import { Button } from '@/components/ui/button'
-import { Action, Card, SMALL } from '@/panel/parts'
+import { Action, Card, LogIn, SMALL, usePanel } from '@/panel/parts'
 
 type Job = Record<'company' | 'title' | 'link' | 'applied_on', string>
 type Same = { id: number; title: string; company: string }
 
 /** The button, then the form, then what was added. */
 export function Submitted({ button, done, job, same, openPortal }: { button?: boolean; done?: string; job?: Job; same?: Same; openPortal: (path: string) => unknown }) {
+  const { user } = usePanel()
   const add = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const typed = new FormData(event.currentTarget)
@@ -22,7 +23,8 @@ export function Submitted({ button, done, job, same, openPortal }: { button?: bo
     <Card id="submitted" className="space-y-1.5">
       <h3 className="font-semibold">After you submit</h3>
       <p id="submitted-done" className={SMALL} role="status">{done}</p>
-      {button && <Action id="submitted-start" variant="outline" className="w-full" onClick={checkJob}>I submitted this</Action>}
+      {button && !user && <p className={SMALL}>Log in to keep a list of your applications. <LogIn id="log-in-list" /></p>}
+      {button && user && <Action id="submitted-start" variant="outline" className="w-full" onClick={checkJob}>I submitted this</Action>}
       {job && (
         <form id="submitted-form" className="grid gap-3" onSubmit={add}>
           <TextField {...field('company', 'Company')} autoFocus={!job.company} />

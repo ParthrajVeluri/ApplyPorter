@@ -34,7 +34,8 @@ sequenceDiagram
    This needs no AI.
 4. **Answer the fields.** The server gets up to 30 at a time. An answer can make new questions appear, so
    the page is read again up to three times.
-5. **Write drafts** for open questions, if they did not come with the answers.
+5. **Write drafts** for open questions, if they did not come with the answers. This needs a login. Without one, these
+   questions stay blank, and the panel offers to log in and then "Draft this". Everything before this works without a login.
 6. **Show the result.** On a site with several steps, the user goes to the next page and clicks again.
 
 If "Learn from my answers" is on, the page then notices what the user fills in by hand. The server proposes
@@ -59,7 +60,7 @@ If nothing works, the field stays blank and the panel says why.
 
 1. **Before**, the user can add other files under **Profile, Reference**. "Update knowledge base" has them read into
    entries, each with its statements. The user can correct them. See [the files](data-and-privacy.md#the-files-in-the-users-folder).
-2. **In the panel**, the user clicks "Tailor resume" on the job page. The panel reads the job description and the
+2. **In the panel**, the user clicks "Tailor resume" on the job page. The portal asks for a login if there is none. The panel reads the job description and the
    form, and the server says whether a field asks for a cover letter. Only then is one written.
 3. **In the portal**, which opens in a new tab, the resume, public facts and knowledge base are sent to the server with the
    job. The extension passes the job on inside the browser.

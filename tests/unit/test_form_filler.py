@@ -11,7 +11,7 @@ from backend.drafting.drafts import draft_answers, draft_length, is_general, job
 from backend.filling import answers
 from backend.filling.answers import answer_fields
 from backend.filling.checks import check_answer
-from backend.filling.form import Fact, Field, Profile
+from backend.filling.form import Fact, Field, Profile, SavedDraft
 from backend.profile.profile_lines import cited, profile_lines
 
 
@@ -271,6 +271,28 @@ def test_facts_and_drafts_in_one_call(monkeypatch, profile):
     assert (why.status, why.values) == ("draft", [f"{GOOD} I love buses."]) and why.sentences[1].warning
     assert pause.values == ["Two weeks"] and how.status == "blank"
     assert calls == [AnswersAndDrafts]
+
+
+@pytest.mark.parametrize("at_once", [True, False])
+def test_without_a_login_open_questions_get_no_draft(monkeypatch, profile, at_once):
+    asked = []
+
+    def chat(task, text, answer_type, *_, **__):
+        asked.append((answer_type, text))
+        return reply(["2|F7|Two weeks"], opinion=[1, 3])
+    monkeypatch.setattr(model, "chat", chat)
+    monkeypatch.setattr(answers, "drafts_at_once", lambda: at_once)
+    profile.drafts = [SavedDraft(question="What are you proud of?", text="My own words.")]
+    fields = [Field(id="why", label="Why us?", kind="textarea"), Field(id="pause", label="How long is your notice?", kind="textarea"),
+              Field(id="line", label="What do you like most about our company?", kind="text"),
+              Field(id="proud", label="What are you proud of?", kind="textarea")]
+    why, pause, line, proud = answer_fields(fields, profile, "Example Ltd", drafts=False)
+    for left in (why, line):
+        assert (left.status, left.reason, left.may_draft) == ("blank", answers.NEEDS_LOGIN, True)
+    assert pause.values == ["Two weeks"]
+    assert (proud.status, proud.values) == ("draft", ["My own words."])
+    [(answer_type, text)] = asked
+    assert answer_type is ModelAnswers and '"length"' not in text
 
 
 def test_the_cost_limit_drops_drafts_first_and_then_optional_fields(monkeypatch, profile):

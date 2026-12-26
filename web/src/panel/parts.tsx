@@ -1,4 +1,5 @@
 // Small parts that the views of the panel share.
+import { openPortal } from '@extension/panel/account.js'
 import { profile } from '@extension/panel/storage.js'
 import { follow, guard, state } from '@extension/panel/state.js'
 import { download } from '@shared/files.js'
@@ -19,6 +20,9 @@ const LINK = 'h-auto p-0 py-0.5 text-[13px] text-link'
 export const Action = ({ onClick, variant = 'link', className, ...props }: Omit<ComponentProps<typeof Button>, 'onClick'> & { onClick: () => unknown }) => (
   <Button type="button" variant={variant} className={cn(variant === 'link' && LINK, className)} onClick={guard(() => onClick())} {...props} />
 )
+
+/** Opens the login of the portal. */
+export const LogIn = (props: Omit<ComponentProps<typeof Action>, 'onClick'>) => <Action onClick={() => openPortal('/login')} {...props}>Log in</Action>
 
 /** A row of such buttons, from { "text on the button": what it does }. */
 export const Actions = ({ of, className }: { of: Record<string, () => unknown>; className?: string }) => (

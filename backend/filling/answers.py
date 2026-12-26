@@ -26,6 +26,7 @@ from backend.settings import provider
 
 QUESTIONS = 30  # most questions in one model call
 LABELS_ENOUGH = 40  # characters of all questions together that show in which language a form is
+NEEDS_LOGIN = "Log in to get a draft for this question"
 LONG_LIST = 60  # longer option lists (countries, schools) are matched by Python instead
 
 
@@ -34,15 +35,15 @@ def drafts_at_once():
     return provider() == "openai"
 
 
-def answer_fields(fields, profile, posting=""):
-    """Return one checked Answer per field."""
+def answer_fields(fields, profile, posting="", drafts=True):
+    """Return one checked Answer per field. drafts: whether the user may get drafts, which need a login."""
     check_english(" ".join(f.label for f in fields), "form", LABELS_ENOUGH)
     check_english(posting, "job page")
     answers = without_model(fields, profile, posting)
     if files := [f for f in fields if f.kind == "file"]:
         answers.update({a.id: a for a in answer_files(files, bool(profile.letter))})
     answers.update(answer_personal([f for f in fields if f.id not in answers], profile))
-    answers.update(answer_with_model([f for f in fields if f.id not in answers], profile, posting))
+    answers.update(answer_with_model([f for f in fields if f.id not in answers], profile, posting, drafts))
     return [answers[f.id] for f in fields]
 
 
@@ -89,7 +90,7 @@ def saved_or_declined(fields, answers, profile):
 
 # ---------- With the model ----------
 
-def answer_with_model(rest, profile, posting):
+def answer_with_model(rest, profile, posting, may_draft):
     """Ask the model, and ask for less when the limit of the page does not allow everything.
     {field id: Answer}"""
     if not rest:
@@ -101,10 +102,10 @@ def answer_with_model(rest, profile, posting):
     while rest:
         batch = rest[:size]
         try:
-            answers.update(ask_fields(batch, profile, lines, posting))
+            answers.update(ask_fields(batch, profile, lines, posting, may_draft))
             rest = rest[size:]
         except LimitReached:
-            drafts = [f for f in batch if drafts_at_once() and is_open(f)]
+            drafts = [f for f in batch if may_draft and drafts_at_once() and is_open(f)]
             if drafts:  # facts matter more than drafts; the user can ask for this one later
                 answers[drafts[-1].id] = blank(drafts[-1], left_out(), may_draft=True)
                 rest = [f for f in rest if f is not drafts[-1]]
@@ -116,9 +117,9 @@ def answer_with_model(rest, profile, posting):
     return answers
 
 
-def ask_fields(fields, profile, lines, posting):
+def ask_fields(fields, profile, lines, posting, may_draft):
     """Ask the model about these fields in one call, and check every answer. {field id: Answer}"""
-    open_fields = [f for f in fields if drafts_at_once() and is_open(f)]
+    open_fields = [f for f in fields if may_draft and drafts_at_once() and is_open(f)]
     # Short numbers are easier for a small model to repeat than the page's own ids.
     numbered = {str(i): field for i, field in enumerate(fields, 1)}
     form = [describe_field(number, field, field in open_fields) for number, field in numbered.items()]
@@ -134,6 +135,8 @@ def ask_fields(fields, profile, lines, posting):
         answer = check_answer(field, reply.category(number), *reply.proposal(number), lines)
         if answer.status == "fill" and reply.wrong_country(number):
             answer = blank(field, OTHER_COUNTRY)
+        if answer.status == "draft" and not may_draft:
+            answer = blank(field, NEEDS_LOGIN, may_draft=True)
         answers[field.id] = answer
     personal = [field for number, field in numbered.items() if reply.category(number) == "demographic"]
     if personal:

@@ -36,7 +36,8 @@ The portal asks our server at `/api`, which Vite passes on to port 8000. On a re
 
 ## How the login works
 
-There is one login, for the portal and the extension.
+There is one login, for the portal and the extension. The extension also works without it: only drafts, tailored documents, the
+knowledge base and the list of applications need it.
 
 1. The user logs in on the portal. Supabase checks the email address and password, or Google, and gives the portal two
    tokens: a signed one for one hour, and one that gets the next.
@@ -50,8 +51,12 @@ There is one login, for the portal and the extension.
    the rows of this user.
 
 A new account works only after its email address is confirmed. A new password ends all other logins. Logging out in the
-portal or in the extension ends both. If the extension still has a profile that is not in a folder, it offers to export or
-remove it, and never shows it to another user.
+portal or in the extension ends both.
+
+**Whose profile it is.** After "Log out" in the extension, it starts again with an empty profile. If the login ended somewhere else, the
+profile of that user is hidden. They can log in again, export what is not in a folder, or go on without a login, which clears
+the profile from the extension. Another user never sees it. What someone uses before they log in stays open after the login. If
+they also have a folder from an earlier login, the panel says that it was not opened.
 
 ## The profile page
 

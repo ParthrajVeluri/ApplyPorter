@@ -2,7 +2,7 @@
 import { page } from '@extension/panel/page.js'
 import { ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Action, Actions, Banner, Card, Fold, SMALL, usePanel } from '@/panel/parts'
+import { Action, Actions, Banner, Card, Fold, LogIn, SMALL, usePanel } from '@/panel/parts'
 
 type Field = { id: string; label: string; required?: boolean; section?: string; row?: number; frameId: number; inPage?: string }
 type Sentence = { text: string; warning: string; sources: string[] }
@@ -11,7 +11,8 @@ type Item = { field: Field; answer: string; notes: string[]; actions: Record<str
 
 /** The numbers, and one list for each outcome. */
 export function Results({ results: { draft, blank, filled, kept } }: { results: Record<'draft' | 'blank' | 'filled' | 'kept', Item[]> }) {
-  const { warnings } = usePanel()
+  const { warnings, portal, user } = usePanel()
+  const undrafted = portal && !user ? blank.filter(({ actions }) => 'Draft this' in actions).length : 0
   const tiles = [[filled, 'filled'], [draft, draft.length === 1 ? 'draft' : 'drafts'], [blank, 'for you']] as const
   const rows = (items: Item[]) => <ul className="divide-y">{items.map((item) => <Entry key={item.field.id} item={item} />)}</ul>
   return (
@@ -32,7 +33,17 @@ export function Results({ results: { draft, blank, filled, kept } }: { results: 
           <ul className="space-y-2.5">{draft.map((item) => <Entry key={item.field.id} item={item} />)}</ul>
         </section>
       )}
-      {!!blank.length && <section id="blank" className="space-y-3"><h3 className="font-semibold">Left for you</h3><Card className="py-0.5">{rows(blank)}</Card></section>}
+      {!!blank.length && (
+        <section id="blank" className="space-y-3">
+          <h3 className="font-semibold">Left for you</h3>
+          {!!undrafted && (
+            <Banner id="drafts-need-login">
+              {undrafted === 1 ? 'AI can draft an answer to 1 open question' : `AI can draft answers to ${undrafted} open questions`} if you log in. Then come back and click “Draft this”. <LogIn id="log-in-drafts" />
+            </Banner>
+          )}
+          <Card className="py-0.5">{rows(blank)}</Card>
+        </section>
+      )}
       {!!filled.length && <Fold card id="filled" title={`Filled in (${filled.length})`}>{rows(filled)}</Fold>}
       {!!kept.length && <Fold card id="kept" title={`Already filled in, not changed (${kept.length})`}>{rows(kept)}</Fold>}
     </section>

@@ -142,8 +142,18 @@ SignedIn = Annotated[User, Depends(signed_in)]
 
 
 def may_use_ai(request: Request):
-    """For the addresses that fill in forms. They need a login, unless a developer switched that off."""
+    """For the in-depth AI tasks. They need a login, unless a developer switched that off."""
     return signed_in(request) if settings()["server"]["login"] == "yes" else None
+
+
+def has_login(request: Request) -> bool:
+    """Whether the in-depth AI tasks are open to this request, for addresses that also work without a login.
+    A login that has ended or cannot be checked counts as none."""
+    try:
+        may_use_ai(request)
+    except AppError:
+        return False
+    return True
 
 
 @router.get("/session")

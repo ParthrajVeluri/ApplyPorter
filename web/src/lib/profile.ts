@@ -127,7 +127,10 @@ export async function forget(folderToo = false) {
   empty()
   disk.folder = null
   started = null
-  if (folderToo) await remember('folder', null).catch(() => {})
+  if (folderToo) {
+    const user = await recall('user').catch(() => null)
+    await Promise.all(['folder', `folder ${user}`].map((key) => remember(key, null))).catch(() => {})
+  }
   await switchUser(null).catch(() => {})
   show({ phase: 'loading', notes: [] })
 }
