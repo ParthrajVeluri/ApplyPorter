@@ -38,10 +38,12 @@ type State = {
 export const useProfile = create<State>()(() => ({ phase: 'loading', folder: null, resume: null, file: null, facts: [], notes: [], busy: null, version: 0 }))
 const now = useProfile.getState
 
+let opening = false // a folder is shown only once it is loaded and remembered
+
 // Tells the page what the shared code changed.
 function show(change: Partial<State> = {}) {
   const version = now().version + Number(toText(profile.resume) !== toText(now().resume))
-  useProfile.setState({ version, folder: disk.folder?.name ?? null, resume: profile.resume, file: profile.file?.name ?? null, facts: profile.facts, ...change })
+  useProfile.setState({ version, folder: opening ? now().folder : (disk.folder?.name ?? null), resume: profile.resume, file: profile.file?.name ?? null, facts: profile.facts, ...change })
 }
 
 setUp({
@@ -152,23 +154,27 @@ export const canUseFolder = 'showDirectoryPicker' in window
 
 async function openFolder(folder: Folder) {
   disk.folder = folder
+  opening = true
   try {
-    await loadFolder(openKnowledge)
-  } catch (error) {
-    disk.folder = null
-    throw error
+    await loadFolder(openKnowledge).catch((error: Error) => {
+      disk.folder = null
+      throw error
+    })
+    await remember('folder', folder)
+  } finally {
+    opening = false
+    show()
   }
   classifyFacts().catch(() => {}) // tried again by the extension before filling
   show({ phase: 'ready' })
 }
 
-/** Starts using a folder that the user chose, and remembers it. */
+/** Starts using a folder that the user chose. */
 export async function startFolder(folder: Folder) {
   if ((await folder.requestPermission({ mode: 'readwrite' })) !== 'granted') {
     throw new Error('Chrome was not allowed to use the folder.')
   }
   await openFolder(folder)
-  await remember('folder', folder)
 }
 
 export async function pickFolder() {

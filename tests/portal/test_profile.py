@@ -267,6 +267,15 @@ def log_out(page):
     page.wait_for_url("**/login")
 
 
+def test_a_folder_is_shown_only_once_it_is_remembered(page, me):
+    page.evaluate("""() => { const open = FileSystemDirectoryHandle.prototype.getFileHandle;
+        FileSystemDirectoryHandle.prototype.getFileHandle = async function (...given) {
+            await new Promise((done) => setTimeout(done, 200)); return open.apply(this, given); }; }""")  # a slow disk
+    open_folder(page)
+    page.reload()  # at once
+    expect(page.get_by_role("heading", name="Saved in “My jobs”")).to_be_visible()
+
+
 def test_the_folder_is_there_after_a_new_login(page, me):
     open_folder(page)
     add_fact(page, "Notice period", "Two weeks")
