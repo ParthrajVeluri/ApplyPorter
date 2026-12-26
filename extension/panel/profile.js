@@ -7,8 +7,10 @@ import { disk, pack, profile, recall, remember } from "./storage.js";
 import * as shared from "../shared/resume.js";
 import { parseResume, readAgain, readResumeFile, save } from "../shared/resume.js";
 
+let opening = false; // a folder that the user chose is shown only once it is loaded and remembered
+
 // Shows the resume, the folder and the facts as they are now.
-export const showProfile = () => show({ profile: { ...profile }, folder: disk.folder?.name ?? null });
+export const showProfile = () => show({ profile: { ...profile }, ...!opening && { folder: disk.folder?.name ?? null } });
 
 // ---------- Saving and loading ----------
 
@@ -45,23 +47,29 @@ export async function refresh() {
 
 // ---------- What the user can do ----------
 
-// Starts using a folder that the user chose.
+// Starts using a folder that the user chose, and remembers it.
 export async function useFolder(handle) {
   if (await handle.requestPermission({ mode: "readwrite" }) !== "granted") {
     throw new Error("Chrome was not allowed to use the folder. Your profile is kept until Chrome closes.");
   }
   disk.folder = handle;
-  try { await loadFolder(); } catch (err) { disk.folder = null; throw err; } finally { showProfile(); }
+  opening = true;
+  try {
+    await loadFolder().catch((err) => { disk.folder = null; throw err; });
+    await remember("folder", handle);
+  } finally {
+    opening = false;
+    showProfile();
+  }
   show({ reconnect: false });
   learnFrom([]); // answers that could not be saved while the folder was not available
 }
 
-// Lets the user choose a folder, and remembers it.
+// Lets the user choose a folder.
 export async function pickFolder() {
   if (!window.showDirectoryPicker) throw new Error("This browser cannot save to a folder. Use Export instead.");
   const handle = await showDirectoryPicker({ id: "applyporter", mode: "readwrite" });
   await useFolder(handle);
-  await remember("folder", handle);
 }
 
 // Asks Chrome for access to the folder again.
